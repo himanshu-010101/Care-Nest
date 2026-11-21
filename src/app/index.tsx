@@ -1,16 +1,20 @@
-import { useAuth } from "@clerk/expo";
+import { useAuth, useUser } from "@clerk/expo";
 import { Redirect } from "expo-router";
 import "../../global.css";
 
 export default function App() {
   const { isLoaded, isSignedIn } = useAuth();
+  const { user } = useUser();
 
   if (!isLoaded) {
     return null;
   }
 
   if (isSignedIn) {
-    return <Redirect href="/(root)/(tabs)" />;
+    if (user?.unsafeMetadata?.role === "careFamily") {
+      return <Redirect href="/(root)/(careFamily)/(tabs)/(main)/dashboard" />;
+    }
+    return <Redirect href="/(root)/(user)/(tabs)/(main)/home" />;
   }
 
   return <Redirect href="/(auth)/(user)/userSignUp" />;

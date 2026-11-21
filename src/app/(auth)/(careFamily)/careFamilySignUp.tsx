@@ -1,5 +1,5 @@
 import { codeSchema, SignUpFormValues, signUpSchema } from "@/lib/schemas/auth";
-import { useAuth, useClerk, useSignUp } from "@clerk/expo";
+import { useClerk, useSignUp } from "@clerk/expo";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useRouter } from "expo-router";
 import { useColorScheme } from "nativewind";
@@ -20,7 +20,6 @@ import {
 export default function CareFamilySignUp() {
   const { signUp, errors, fetchStatus } = useSignUp();
   const { setActive } = useClerk();
-  const { isSignedIn } = useAuth();
   const router = useRouter();
   const { colorScheme } = useColorScheme();
 
@@ -120,7 +119,7 @@ export default function CareFamilySignUp() {
         await setActive({ session: signUp.createdSessionId });
       }
 
-      router.replace("/(root)/(tabs)");
+      router.replace("/(root)/(careFamily)/(tabs)/(main)/dashboard");
     } catch (err: any) {
       console.error("Verification catch:", err);
       setGeneralError(
@@ -227,7 +226,9 @@ export default function CareFamilySignUp() {
             </TouchableOpacity>
 
             <View className="flex-row justify-center items-center gap-1 mt-2">
-              <Text className="text-[#8E939C]">Didn't receive the code?</Text>
+              <Text className="text-[#8E939C]">
+                {"Didn't receive the code?"}
+              </Text>
               <TouchableOpacity onPress={onResendCode}>
                 <Text className="font-semibold text-blue-400">Resend</Text>
               </TouchableOpacity>
