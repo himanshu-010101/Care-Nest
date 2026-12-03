@@ -77,7 +77,7 @@ export default function UserGroupScreen() {
             onPress={() => setActiveTab("joined")}
             className={`flex-1 py-2 rounded-xl items-center ${
               activeTab === "joined"
-                ? "bg-white dark:bg-[#0A1634] shadow-sm"
+                ? "bg-[#F3E2C8] dark:bg-[#162752] shadow-sm"
                 : ""
             }`}
           >
@@ -95,7 +95,7 @@ export default function UserGroupScreen() {
             onPress={() => setActiveTab("discover")}
             className={`flex-1 py-2 rounded-xl items-center ${
               activeTab === "discover"
-                ? "bg-white dark:bg-[#0A1634] shadow-sm"
+                ? "bg-[#F3E2C8] dark:bg-[#162752] shadow-sm"
                 : ""
             }`}
           >
@@ -118,7 +118,7 @@ export default function UserGroupScreen() {
         contentContainerClassName="px-5 pt-2 pb-12"
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
-          <View className="bg-white dark:bg-[#0A1634] rounded-2xl p-4 border border-[#8E939C]/20 mb-3 shadow-sm">
+          <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl p-4 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-3 shadow-md">
             <View className="flex-row justify-between items-start mb-2">
               <View className="flex-1 mr-2">
                 <Text className="text-xs uppercase font-bold text-brown dark:text-orangeRed mb-0.5">

@@ -11,7 +11,22 @@ export default function App() {
   }
 
   if (isSignedIn) {
-    if (user?.unsafeMetadata?.role === "careFamily") {
+    const isCareFamily = user?.unsafeMetadata?.role === "careFamily";
+    const onboardingDone = user?.unsafeMetadata?.onboarding_done === true;
+
+    if (!onboardingDone) {
+      return (
+        <Redirect
+          href={
+            (isCareFamily
+              ? "/(root)/(careFamily)/careFamilyOnboarding"
+              : "/(root)/(user)/userOnboarding") as any
+          }
+        />
+      );
+    }
+
+    if (isCareFamily) {
       return <Redirect href="/(root)/(careFamily)/(tabs)/(main)/dashboard" />;
     }
     return <Redirect href="/(root)/(user)/(tabs)/(main)/home" />;

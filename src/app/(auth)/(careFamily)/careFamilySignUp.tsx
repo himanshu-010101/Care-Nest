@@ -119,7 +119,7 @@ export default function CareFamilySignUp() {
         await setActive({ session: signUp.createdSessionId });
       }
 
-      router.replace("/(root)/(careFamily)/(tabs)/(main)/dashboard");
+      router.replace("/(root)/(careFamily)/careFamilyOnboarding" as any);
     } catch (err: any) {
       console.error("Verification catch:", err);
       setGeneralError(

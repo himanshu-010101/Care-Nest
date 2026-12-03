@@ -119,7 +119,7 @@ export default function SignUp() {
         await setActive({ session: signUp.createdSessionId });
       }
 
-      router.replace("/(root)/(user)/(tabs)/(main)/home");
+      router.replace("/(root)/(user)/userOnboarding" as any);
     } catch (err: any) {
       console.error("Verification catch:", err);
       setGeneralError(

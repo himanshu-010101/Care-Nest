@@ -20,7 +20,7 @@ export default function UserSearchScreen() {
     "Companion",
     "Special Needs",
     "Top Rated",
-    "Under $30/hr",
+    "Under ₹400/hr",
   ];
 
   const results = [
@@ -30,7 +30,7 @@ export default function UserSearchScreen() {
       rating: 4.9,
       reviews: 124,
       specialty: "Elderly & Dementia Care",
-      rate: "$28/hr",
+      rate: "₹450/hr",
       experience: "8 yrs exp",
       verified: true,
       availability: "Available Tomorrow",
@@ -41,7 +41,7 @@ export default function UserSearchScreen() {
       rating: 5.0,
       reviews: 62,
       specialty: "Post-Surgical Nursing & Mobility",
-      rate: "$35/hr",
+      rate: "₹550/hr",
       experience: "12 yrs exp",
       verified: true,
       availability: "Available Today",
@@ -52,7 +52,7 @@ export default function UserSearchScreen() {
       rating: 4.8,
       reviews: 89,
       specialty: "Companion & Daily Assistance",
-      rate: "$25/hr",
+      rate: "₹350/hr",
       experience: "5 yrs exp",
       verified: true,
       availability: "Flexible schedule",
@@ -63,7 +63,7 @@ export default function UserSearchScreen() {
       rating: 4.7,
       reviews: 43,
       specialty: "Alzheimer's & Memory Support",
-      rate: "$30/hr",
+      rate: "₹400/hr",
       experience: "7 yrs exp",
       verified: true,
       availability: "Available Weekends",
@@ -81,7 +81,7 @@ export default function UserSearchScreen() {
         </Text>
 
         {/* Search Input */}
-        <View className="flex-row items-center bg-white dark:bg-[#0A1634] border border-[#8E939C]/30 rounded-2xl px-4 py-3 mb-3 shadow-sm">
+        <View className="flex-row items-center bg-[#F3E2C8] dark:bg-[#162752] border-[1.5px] border-brown/30 dark:border-orangeRed/40 rounded-2xl px-4 py-3 mb-3 shadow-sm">
           <SymbolView name="magnifyingglass" size={18} tintColor="#8E939C" />
           <TextInput
             placeholder="Search by name, specialty, location..."
@@ -141,7 +141,7 @@ export default function UserSearchScreen() {
         contentContainerClassName="px-5 pt-2 pb-12"
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
-          <View className="bg-white dark:bg-[#0A1634] rounded-2xl p-4 border border-[#8E939C]/20 mb-3 shadow-sm">
+          <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl p-4 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-3 shadow-md">
             <View className="flex-row justify-between items-start mb-1.5">
               <View className="flex-1 mr-2">
                 <View className="flex-row items-center">

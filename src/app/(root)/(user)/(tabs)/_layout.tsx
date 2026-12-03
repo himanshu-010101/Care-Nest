@@ -97,7 +97,7 @@ export default function UserTabLayout() {
 
       {/* Profile tab placed at the last with a distinct transition effect */}
       <Tabs.Screen
-        name="profile"
+        name="userProfile"
         options={{
           title: "Profile",
           animation: "fade",

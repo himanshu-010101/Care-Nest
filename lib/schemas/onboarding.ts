@@ -34,6 +34,12 @@ export const userOnboardingSchema = z.object({
   hasCCTV: z.boolean(),
   hasPets: z.boolean(),
   accessInstructions: z.string().optional(),
+
+  // Elder Profile Linkage (Booking for parent/elder)
+  isBookingForElder: z.boolean().default(true),
+  linkRegisteredElder: z.boolean().default(false),
+  elderRegisteredEmail: z.string().trim().optional(),
+  linkedElderProfileId: z.string().optional(),
 });
 
 export type UserOnboardingFormValues = z.infer<typeof userOnboardingSchema>;

@@ -119,7 +119,7 @@ export default function UserBookingsScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <View className="bg-white dark:bg-[#0A1634] rounded-2xl p-4 border border-[#8E939C]/20 mb-3 shadow-sm">
+          <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl p-4 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-3 shadow-md">
             <View className="flex-row justify-between items-start mb-2">
               <View className="flex-1 mr-2">
                 <Text className="font-bold text-base text-textLight dark:text-textDark">

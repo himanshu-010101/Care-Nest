@@ -17,7 +17,7 @@ export default function CareFamilyJobsScreen() {
       patient: "Eleanor (Age 82)",
       careType: "Companion & Memory Support",
       schedule: "Mon, Wed, Fri • 4 hrs/day",
-      rate: "$30/hr",
+      rate: "₹450/hr",
       location: "2.1 miles away",
       isActive: false,
     },
@@ -27,7 +27,7 @@ export default function CareFamilyJobsScreen() {
       patient: "George (Age 76)",
       careType: "Post-Stroke Rehabilitation Care",
       schedule: "Tue & Thu • 3 hrs/day",
-      rate: "$34/hr",
+      rate: "₹550/hr",
       location: "3.5 miles away",
       isActive: false,
     },
@@ -37,7 +37,7 @@ export default function CareFamilyJobsScreen() {
       patient: "Margaret Pendelton",
       careType: "Daily Living & Medication Aid",
       schedule: "Monday to Friday • 3 hrs/day",
-      rate: "$28/hr",
+      rate: "₹350/hr",
       location: "1.4 miles away",
       isActive: true,
     },
@@ -66,7 +66,7 @@ export default function CareFamilyJobsScreen() {
             onPress={() => setFilter("available")}
             className={`flex-1 py-2 rounded-xl items-center ${
               filter === "available"
-                ? "bg-white dark:bg-[#0A1634] shadow-sm"
+                ? "bg-[#F3E2C8] dark:bg-[#162752] shadow-sm"
                 : ""
             }`}
           >
@@ -84,7 +84,7 @@ export default function CareFamilyJobsScreen() {
             onPress={() => setFilter("active")}
             className={`flex-1 py-2 rounded-xl items-center ${
               filter === "active"
-                ? "bg-white dark:bg-[#0A1634] shadow-sm"
+                ? "bg-[#F3E2C8] dark:bg-[#162752] shadow-sm"
                 : ""
             }`}
           >
@@ -107,7 +107,7 @@ export default function CareFamilyJobsScreen() {
         contentContainerClassName="px-5 pt-2 pb-12"
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
-          <View className="bg-white dark:bg-[#0A1634] rounded-2xl p-4 border border-[#8E939C]/20 mb-3 shadow-sm">
+          <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl p-4 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-3 shadow-md">
             <View className="flex-row justify-between items-start mb-1.5">
               <View className="flex-1 mr-2">
                 <Text className="font-bold text-base text-textLight dark:text-textDark">

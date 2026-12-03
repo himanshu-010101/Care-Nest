@@ -8,9 +8,9 @@ export default function CareFamilyLayout() {
     return null;
   }
 
-  // If already authenticated, redirect to main tabs
+  // If already authenticated, redirect to main dashboard
   if (isSignedIn) {
-    return <Redirect href="/(root)/(tabs)" />;
+    return <Redirect href="/(root)/(careFamily)/(tabs)/(main)/dashboard" />;
   }
 
   return <Stack screenOptions={{ headerShown: false }} />;

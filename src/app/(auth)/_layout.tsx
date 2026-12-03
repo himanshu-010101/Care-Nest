@@ -8,9 +8,9 @@ export default function AuthLayout() {
     return null;
   }
 
-  // If already authenticated, redirect to main tabs
+  // If already authenticated, redirect to home/onboarding routing
   if (isSignedIn) {
-    return <Redirect href="/(root)/(tabs)" />;
+    return <Redirect href="/" />;
   }
 
   return <Stack screenOptions={{ headerShown: false }} />;

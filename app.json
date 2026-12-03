@@ -12,10 +12,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#FDF6E9",
+        "foregroundImage": "./assets/images/logoLight.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -27,13 +25,19 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#FDF6E9",
+          "image": "./assets/images/logoLight.png",
+          "imageWidth": 200
         }
       ],
       "@clerk/expo",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow CareNest to access your location to automatically fill your address."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

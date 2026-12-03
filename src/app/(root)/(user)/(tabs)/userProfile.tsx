@@ -11,7 +11,7 @@ import {
 import Animated, { FadeInUp } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-export default function CareFamilyProfileScreen() {
+export default function UserProfileScreen() {
   const { user } = useUser();
   const { signOut } = useClerk();
   const router = useRouter();
@@ -24,7 +24,7 @@ export default function CareFamilyProfileScreen() {
         style: "destructive",
         onPress: async () => {
           await signOut();
-          router.replace("/(auth)/(careFamily)/careFamilySignIn");
+          router.replace("/(auth)/(user)/userSignIn");
         },
       },
     ]);
@@ -32,27 +32,26 @@ export default function CareFamilyProfileScreen() {
 
   const sections = [
     {
-      title: "Care Provider Details",
+      title: "Care & Health",
       items: [
-        { label: "Agency & Business Profile", icon: "building.2.fill" },
-        { label: "Staff & Team Members", icon: "person.3.fill" },
-        { label: "Certifications & State Licenses", icon: "checkmark.seal.fill" },
+        { label: "Emergency Contacts", icon: "phone.fill" },
+        { label: "Medical & Care Notes", icon: "doc.text.fill" },
+        { label: "Preferred Caregivers", icon: "heart.fill" },
       ],
     },
     {
-      title: "Rates & Services",
+      title: "Account & Security",
       items: [
-        { label: "Service Catalog & Pricing", icon: "tag.fill" },
-        { label: "Direct Deposit & Payout Settings", icon: "banknote.fill" },
-        { label: "Coverage Zone & Radius", icon: "mappin.and.ellipse" },
-      ],
-    },
-    {
-      title: "Account & Compliance",
-      items: [
+        { label: "Personal Information", icon: "person.text.rectangle.fill" },
         { label: "Two-Factor Authentication", icon: "lock.shield.fill" },
-        { label: "Caregiver Insurance & Bond", icon: "shield.fill" },
-        { label: "CareNest Partner Support", icon: "headphones" },
+        { label: "Payment Methods", icon: "creditcard.fill" },
+      ],
+    },
+    {
+      title: "Support",
+      items: [
+        { label: "Help Center", icon: "questionmark.circle.fill" },
+        { label: "Terms of Service", icon: "shield.lefthalf.filled" },
       ],
     },
   ];
@@ -72,26 +71,23 @@ export default function CareFamilyProfileScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Text className="text-2xl font-bold text-textLight dark:text-textDark mb-4">
-            Care Family Profile
+            My Profile
           </Text>
 
-          {/* Agency Card */}
-          <View className="bg-white dark:bg-[#0A1634] rounded-3xl p-5 border border-[#8E939C]/20 mb-6 shadow-sm items-center">
+          {/* User Card */}
+          <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-3xl p-5 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-6 shadow-md items-center">
             <View className="h-20 w-20 rounded-full bg-brown/20 dark:bg-orangeRed/20 items-center justify-center mb-3 border-2 border-brown dark:border-orangeRed">
-              <SymbolView name="building.2.crop.circle.fill" size={38} tintColor="#5C4033" />
+              <SymbolView name="person.fill" size={36} tintColor="#5C4033" />
             </View>
-            <View className="flex-row items-center mb-0.5">
-              <Text className="text-xl font-bold text-textLight dark:text-textDark mr-1">
-                {user?.fullName || "Care Family Network"}
-              </Text>
-              <SymbolView name="checkmark.seal.fill" size={16} tintColor="#3b82f6" />
-            </View>
-            <Text className="text-xs text-[#8E939C]">
+            <Text className="text-xl font-bold text-textLight dark:text-textDark">
+              {user?.fullName || "CareNest Member"}
+            </Text>
+            <Text className="text-xs text-[#8E939C] mt-0.5">
               {user?.primaryEmailAddress?.emailAddress}
             </Text>
             <View className="bg-brown/10 dark:bg-orangeRed/15 px-3 py-1 rounded-full mt-3">
               <Text className="text-xs font-bold text-brown dark:text-orangeRed">
-                Verified Care Family Partner
+                Individual User Account
               </Text>
             </View>
           </View>
@@ -102,13 +98,13 @@ export default function CareFamilyProfileScreen() {
               <Text className="text-xs font-bold uppercase tracking-wider text-[#8E939C] mb-2 px-1">
                 {section.title}
               </Text>
-              <View className="bg-white dark:bg-[#0A1634] rounded-2xl border border-[#8E939C]/20 overflow-hidden shadow-sm">
+              <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl border-[1.5px] border-brown/25 dark:border-orangeRed/35 overflow-hidden shadow-md">
                 {section.items.map((item, iIdx) => (
                   <TouchableOpacity
                     key={iIdx}
                     className={`flex-row items-center justify-between p-4 ${
                       iIdx !== section.items.length - 1
-                        ? "border-b border-[#8E939C]/15"
+                        ? "border-b border-brown/15 dark:border-orangeRed/20"
                         : ""
                     }`}
                   >

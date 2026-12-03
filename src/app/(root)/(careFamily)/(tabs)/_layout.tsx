@@ -67,7 +67,7 @@ export default function CareFamilyTabLayout() {
 
       {/* Profile tab placed at the last with a distinct transition effect */}
       <Tabs.Screen
-        name="profile"
+        name="careProfile"
         options={{
           title: "Profile",
           animation: "fade",
