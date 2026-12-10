@@ -104,7 +104,7 @@ export default function CareFamilySignIn() {
           await setActive({ session: signIn.createdSessionId });
         }
 
-        router.replace("/(root)/(careFamily)/(tabs)/(main)/dashboard");
+        router.replace("/");
         return;
       }
 
@@ -139,7 +139,7 @@ export default function CareFamilySignIn() {
           await setActive({ session: signIn.createdSessionId });
         }
 
-        router.replace("/(root)/(careFamily)/(tabs)/(main)/dashboard");
+        router.replace("/");
       } else {
         setGeneralError(
           "Verification incomplete. Additional steps are required.",

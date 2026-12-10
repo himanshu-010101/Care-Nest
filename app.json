@@ -37,7 +37,9 @@
         {
           "locationWhenInUsePermission": "Allow CareNest to access your location to automatically fill your address."
         }
-      ]
+      ],
+      "expo-image",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

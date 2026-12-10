@@ -104,7 +104,7 @@ export default function UserSignIn() {
           await setActive({ session: signIn.createdSessionId });
         }
 
-        router.replace("/(root)/(user)/(tabs)/(main)/home");
+        router.replace("/");
         return;
       }
 
@@ -139,7 +139,7 @@ export default function UserSignIn() {
           await setActive({ session: signIn.createdSessionId });
         }
 
-        router.replace("/(root)/(user)/(tabs)/(main)/home");
+        router.replace("/");
       } else {
         setGeneralError(
           "Verification incomplete. Additional steps are required.",

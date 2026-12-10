@@ -6,6 +6,7 @@ import {
 } from "@/lib/schemas/onboarding";
 import { useUser } from "@clerk/expo";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,7 +14,6 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import {
     ActivityIndicator,
     Alert,
-    Image,
     KeyboardAvoidingView,
     Platform,
     ScrollView,
@@ -21,9 +21,10 @@ import {
     TextInput,
     TouchableOpacity,
     View,
+    useWindowDimensions,
 } from "react-native";
 
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 3;
 
 const GENDERS = ["Female", "Male", "Other", "Prefer not to say"];
 
@@ -64,17 +65,22 @@ const SKILL_TAGS = [
   "Night Watch",
 ];
 
+const STEP_ILLUSTRATIONS = [
+  require("@/assets/gifs/careFamilyProfieSetup.gif"),
+  require("@/assets/gifs/careFamilyServices.gif"),
+  require("@/assets/gifs/careFamilyRates.gif"),
+];
+
 export default function CareFamilyOnboardingScreen() {
   const { user } = useUser();
   const supabase = useSupabase();
   const router = useRouter();
+  const { height: windowHeight } = useWindowDimensions();
+  const illustrationHeight = Math.round(windowHeight * (2 / 3));
 
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
   const placeholderColor = isDark ? "#FDF6E9" : "#191828";
-  const logoSource = isDark
-    ? require("@/assets/images/logoLight.png")
-    : require("@/assets/images/logoDark.png");
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -180,12 +186,12 @@ export default function CareFamilyOnboardingScreen() {
         "gender",
         "languages",
         "bio",
+        "experienceYears",
       ]);
     } else if (currentStep === 2) {
       stepValid = await trigger(["services", "skills"]);
     } else if (currentStep === 3) {
       stepValid = await trigger([
-        "experienceYears",
         "hourlyRate",
         "serviceRadiusKm",
         "addressLine",
@@ -343,16 +349,49 @@ export default function CareFamilyOnboardingScreen() {
       className="flex-1 bg-bgLight dark:bg-bgDark"
     >
       <ScrollView
-        contentContainerClassName="flex-grow justify-center px-6 py-12"
+        contentContainerClassName="flex-grow"
         keyboardShouldPersistTaps="handled"
       >
-        <Image
-          source={logoSource}
-          className="h-24 w-64 self-center mb-6"
-          resizeMode="contain"
-        />
+        <View
+          style={{
+            height: illustrationHeight,
+            width: "100%",
+            borderBottomWidth: 4,
+            borderBottomColor: "#5C4033",
+            borderBottomLeftRadius: 24,
+            borderBottomRightRadius: 24,
+          }}
+          className="overflow-hidden bg-[#F3E2C8] dark:bg-[#162752] mb-5"
+        >
+          <Image
+            source={STEP_ILLUSTRATIONS[currentStep - 1]}
+            style={{ width: "100%", height: illustrationHeight }}
+            contentFit="contain"
+            autoplay={true}
+            transition={180}
+            accessibilityLabel="Care professional onboarding illustration"
+            onError={(event) =>
+              console.warn(
+                "Unable to load care professional onboarding GIF:",
+                event.error,
+              )
+            }
+          />
+        </View>
 
-        <View className="mt-2">
+        <View className="mt-2 px-6">
+          <View className="flex-row gap-2 mb-5">
+            {Array.from({ length: TOTAL_STEPS }, (_, index) => (
+              <View
+                key={index}
+                className={`h-1.5 flex-1 rounded-full ${
+                  index < currentStep
+                    ? "bg-brown dark:bg-orangeRed"
+                    : "bg-brown/15 dark:bg-orangeRed/20"
+                }`}
+              />
+            ))}
+          </View>
           {/* Bold Header Badge */}
           <View className="self-center px-4 py-1.5 rounded-full bg-brown/10 dark:bg-orangeRed/15 border border-brown/30 dark:border-orangeRed/40 mb-3">
             <Text className="text-xs font-extrabold text-brown dark:text-orangeRed tracking-widest uppercase">
@@ -362,10 +401,9 @@ export default function CareFamilyOnboardingScreen() {
 
           {/* Main Bold Heading Above Form */}
           <Text className="text-3xl font-extrabold text-textLight dark:text-textDark mb-1 leading-tight text-center">
-            {currentStep === 1 && "Care Professional Profile"}
+            {currentStep === 1 && "Care Profile & Experience"}
             {currentStep === 2 && "Services & Skills"}
             {currentStep === 3 && "Rates & Base Location"}
-            {currentStep === 4 && "Credentials & Safety"}
           </Text>
 
           <Text className="text-base font-semibold text-[#8E939C] mb-5 text-center">
@@ -375,10 +413,9 @@ export default function CareFamilyOnboardingScreen() {
             </Text>{" "}
             of {TOTAL_STEPS} •{" "}
             <Text className="font-bold text-textLight dark:text-textDark">
-              {currentStep === 1 && "Personal & Bio Information"}
-              {currentStep === 2 && "Primary Care Offerings"}
-              {currentStep === 3 && "Pricing & Service Area"}
-              {currentStep === 4 && "Verification & Badging"}
+              {currentStep === 1 && "Languages, Bio & Experience"}
+              {currentStep === 2 && "Services & Care Skills"}
+              {currentStep === 3 && "Pricing, Service Area & Safety"}
             </Text>
           </Text>
 
@@ -553,6 +590,26 @@ export default function CareFamilyOnboardingScreen() {
                   {formErrors.bio.message}
                 </Text>
               )}
+              <Controller
+                name="experienceYears"
+                control={control}
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <TextInput
+                    placeholder="Years of Care Experience"
+                    placeholderTextColor={placeholderColor}
+                    value={value}
+                    onChangeText={onChange}
+                    onBlur={onBlur}
+                    keyboardType="numeric"
+                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                  />
+                )}
+              />
+              {formErrors.experienceYears && (
+                <Text className="text-red-500 text-xs px-2 mb-2">
+                  {formErrors.experienceYears.message}
+                </Text>
+              )}
             </View>
           )}
 
@@ -656,55 +713,28 @@ export default function CareFamilyOnboardingScreen() {
           {currentStep === 3 && (
             <View>
               <Text className="text-sm font-extrabold text-textLight dark:text-textDark mb-2 px-1">
-                Experience, Hourly Rates & Coverage
+                Hourly Rates & Coverage
               </Text>
-              <View className="flex-row gap-2 mb-1 justify-center">
-                <View className="flex-1">
-                  <Controller
-                    name="experienceYears"
-                    control={control}
-                    render={({ field: { onChange, onBlur, value } }) => (
-                      <TextInput
-                        placeholder="Years Exp (e.g. 5)"
-                        placeholderTextColor={placeholderColor}
-                        value={value}
-                        onChangeText={onChange}
-                        onBlur={onBlur}
-                        keyboardType="numeric"
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 text-center"
-                      />
-                    )}
+              <Controller
+                name="hourlyRate"
+                control={control}
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <TextInput
+                    placeholder="Hourly Rate (₹/hr)"
+                    placeholderTextColor={placeholderColor}
+                    value={value}
+                    onChangeText={onChange}
+                    onBlur={onBlur}
+                    keyboardType="numeric"
+                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 text-center"
                   />
-                  {formErrors.experienceYears && (
-                    <Text className="text-red-500 text-xs px-2 mb-2">
-                      {formErrors.experienceYears.message}
-                    </Text>
-                  )}
-                </View>
-
-                <View className="flex-1">
-                  <Controller
-                    name="hourlyRate"
-                    control={control}
-                    render={({ field: { onChange, onBlur, value } }) => (
-                      <TextInput
-                        placeholder="Hourly Rate (₹/hr)"
-                        placeholderTextColor={placeholderColor}
-                        value={value}
-                        onChangeText={onChange}
-                        onBlur={onBlur}
-                        keyboardType="numeric"
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 text-center"
-                      />
-                    )}
-                  />
-                  {formErrors.hourlyRate && (
-                    <Text className="text-red-500 text-xs px-2 mb-2">
-                      {formErrors.hourlyRate.message}
-                    </Text>
-                  )}
-                </View>
-              </View>
+                )}
+              />
+              {formErrors.hourlyRate && (
+                <Text className="text-red-500 text-xs px-2 mb-2">
+                  {formErrors.hourlyRate.message}
+                </Text>
+              )}
 
               <Controller
                 name="serviceRadiusKm"
@@ -866,8 +896,8 @@ export default function CareFamilyOnboardingScreen() {
             </View>
           )}
 
-          {/* ---------------- STEP 4: Credentials & Verification ---------------- */}
-          {currentStep === 4 && (
+          {/* Verification fields stay with the final rates and location page. */}
+          {currentStep === 3 && (
             <View>
               <Text className="text-sm font-extrabold text-textLight dark:text-textDark mb-3 px-1">
                 Background Check & Safety Badges

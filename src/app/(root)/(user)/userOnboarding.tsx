@@ -6,6 +6,7 @@ import {
 } from "@/lib/schemas/onboarding";
 import { useUser } from "@clerk/expo";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,7 +14,6 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import {
   ActivityIndicator,
   Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -21,6 +21,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
 
 const TOTAL_STEPS = 4;
@@ -40,17 +41,23 @@ const POPULAR_LANGUAGES = [
   "Malayalam",
 ];
 
+const STEP_ILLUSTRATIONS = [
+  require("@/assets/gifs/elderCareProfile.gif"),
+  require("@/assets/gifs/elderCareAddress.gif"),
+  require("@/assets/gifs/elderCareDetails.gif"),
+  require("@/assets/gifs/elderCareEnvironment.gif"),
+];
+
 export default function UserOnboardingScreen() {
   const { user } = useUser();
   const supabase = useSupabase();
   const router = useRouter();
+  const { height: windowHeight } = useWindowDimensions();
+  const illustrationHeight = Math.round(windowHeight * (2 / 3));
 
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
   const placeholderColor = isDark ? "#FDF6E9" : "#191828";
-  const logoSource = isDark
-    ? require("@/assets/images/logoLight.png")
-    : require("@/assets/images/logoDark.png");
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -519,16 +526,49 @@ export default function UserOnboardingScreen() {
       className="flex-1 bg-bgLight dark:bg-bgDark"
     >
       <ScrollView
-        contentContainerClassName="flex-grow justify-center px-6 py-12"
+        contentContainerClassName="flex-grow"
         keyboardShouldPersistTaps="handled"
       >
-        <Image
-          source={logoSource}
-          className="h-24 w-64 self-center mb-6"
-          resizeMode="contain"
-        />
+        <View
+          style={{
+            height: illustrationHeight,
+            width: "100%",
+            borderBottomWidth: 4,
+            borderBottomColor: "#5C4033",
+            borderBottomLeftRadius: 24,
+            borderBottomRightRadius: 24,
+          }}
+          className="overflow-hidden bg-[#F3E2C8] dark:bg-[#162752] mb-5"
+        >
+          <Image
+            source={STEP_ILLUSTRATIONS[currentStep - 1]}
+            style={{ width: "100%", height: illustrationHeight }}
+            contentFit="contain"
+            autoplay={true}
+            transition={180}
+            accessibilityLabel="Elder care onboarding illustration"
+            onError={(event) =>
+              console.warn(
+                "Unable to load elder care onboarding GIF:",
+                event.error,
+              )
+            }
+          />
+        </View>
 
-        <View className="mt-2">
+        <View className="mt-2 px-6">
+          <View className="flex-row gap-2 mb-5">
+            {Array.from({ length: TOTAL_STEPS }, (_, index) => (
+              <View
+                key={index}
+                className={`h-1.5 flex-1 rounded-full ${
+                  index < currentStep
+                    ? "bg-brown dark:bg-orangeRed"
+                    : "bg-brown/15 dark:bg-orangeRed/20"
+                }`}
+              />
+            ))}
+          </View>
           {/* Bold Header Badge */}
           <View className="self-center px-4 py-1.5 rounded-full bg-brown/10 dark:bg-orangeRed/15 border border-brown/30 dark:border-orangeRed/40 mb-3">
             <Text className="text-xs font-extrabold text-brown dark:text-orangeRed tracking-widest uppercase">
