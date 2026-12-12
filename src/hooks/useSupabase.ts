@@ -4,19 +4,14 @@ import { useMemo } from "react";
 
 export function useSupabase() {
   const { getToken } = useAuth();
-  const client = useMemo(
+
+  return useMemo(
     () =>
       createClerkSupabaseClient(async () => {
-        try {
-          const supabaseToken = await getToken({ template: "supabase" });
-          if (supabaseToken) return supabaseToken;
-        } catch {
-          // If template 'supabase' is not configured, fall back to standard session token
-        }
-        return await getToken();
+        // Use the Clerk session token. Supabase's native Clerk third-party
+        // integration validates this token and maps it to `authenticated`.
+        return getToken();
       }),
     [getToken],
   );
-
-  return client;
 }

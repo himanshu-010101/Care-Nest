@@ -1,0 +1,46 @@
+drop function if exists public.get_care_requests_for_caretaker(text);
+
+create function public.get_care_requests_for_caretaker(p_caretaker_id text)
+returns table (
+  id uuid,
+  family_id text,
+  family_name text,
+  family_city text,
+  elder_name text,
+  service_address text,
+  service_latitude double precision,
+  service_longitude double precision,
+  start_time timestamptz,
+  end_time timestamptz,
+  total_amount numeric,
+  status text,
+  service_name text
+)
+language sql stable security definer set search_path = public
+as $$
+  select
+    b.id,
+    b.family_id,
+    p.full_name,
+    p.city,
+    e.full_name,
+    b.service_address,
+    b.service_latitude,
+    b.service_longitude,
+    b.start_time,
+    b.end_time,
+    b.total_amount,
+    b.status,
+    coalesce((select string_agg(bs_service.name, ', ' order by bs_service.name)
+      from public.booking_services bs
+      join public.services bs_service on bs_service.id = bs.service_id
+      where bs.booking_id = b.id), s.name)
+  from public.bookings b
+  join public.profiles p on p.id = b.family_id
+  left join public.elders e on e.id = b.elder_id
+  left join public.services s on s.id = b.service_id
+  where b.caretaker_id = p_caretaker_id;
+$$;
+
+grant execute on function public.get_care_requests_for_caretaker(text) to authenticated;
+notify pgrst, 'reload schema';

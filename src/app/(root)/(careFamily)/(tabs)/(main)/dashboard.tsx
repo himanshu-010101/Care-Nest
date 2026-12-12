@@ -31,15 +31,14 @@ export default function CareFamilyDashboardScreen() {
     async function fetchAddress() {
       if (!user?.id) return;
       try {
-        const { data: profData } = await (supabase as any)
+        const { data: profData } = await supabase
           .from("caretaker_profiles")
           .select("address_line, city, state")
           .eq("id", user.id)
           .maybeSingle();
 
-        const typedProf = profData as any;
-        if (typedProf && isMounted) {
-          const parts = [typedProf.address_line, typedProf.city, typedProf.state].filter(Boolean);
+        if (profData && isMounted) {
+          const parts = [profData.address_line, profData.city, profData.state].filter(Boolean);
           if (parts.length > 0) {
             setAddress(parts.join(", "));
             return;

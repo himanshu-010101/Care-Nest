@@ -17,7 +17,7 @@ export type MemberRole = "owner" | "family" | "elder" | "caretaker";
 export type LiveStatus =
   "requested" | "approved" | "live" | "ended" | "declined";
 
-export interface Profile {
+export type Profile = {
   id: string;
   role: UserRole;
   full_name: string;
@@ -42,16 +42,16 @@ export interface Profile {
   onboarding_done?: boolean;
   created_at?: string;
   updated_at?: string;
-}
+};
 
-export interface Service {
+export type Service = {
   id: number;
   name: string;
   icon?: string | null;
   description?: string | null;
-}
+};
 
-export interface CaretakerProfile {
+export type CaretakerProfile = {
   id: string;
   bio?: string | null;
   experience_years?: number;
@@ -73,27 +73,28 @@ export interface CaretakerProfile {
   police_verified?: boolean;
   background_check_url?: string | null;
   id_proof_url?: string | null;
+  id_proof_number?: string | null;
   certificate_url?: string | null;
   verification?: VerificationStatus;
   rating_avg?: number;
   rating_count?: number;
   created_at?: string;
-}
+};
 
-export interface CaretakerService {
+export type CaretakerService = {
   caretaker_id: string;
   service_id: number;
-}
+};
 
-export interface CaretakerAvailability {
+export type CaretakerAvailability = {
   id: string;
   caretaker_id: string;
   day_of_week: number;
   start_time: string;
   end_time: string;
-}
+};
 
-export interface Address {
+export type Address = {
   id: string;
   user_id: string;
   label?: string;
@@ -107,9 +108,9 @@ export interface Address {
   longitude?: number | null;
   is_default?: boolean;
   created_at?: string;
-}
+};
 
-export interface Elder {
+export type Elder = {
   id: string;
   family_id: string;
   full_name: string;
@@ -128,9 +129,9 @@ export interface Elder {
   notes?: string | null;
   photo_url?: string | null;
   created_at?: string;
-}
+};
 
-export interface CareFamily {
+export type CareFamily = {
   id: string;
   name: string;
   elder_id?: string | null;
@@ -153,17 +154,17 @@ export interface CareFamily {
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;
-}
+};
 
-export interface CareFamilyMember {
+export type CareFamilyMember = {
   carefamily_id: string;
   user_id: string;
   role: MemberRole;
   can_view_live?: boolean;
   joined_at?: string;
-}
+};
 
-export interface Booking {
+export type Booking = {
   id: string;
   family_id: string;
   caretaker_id: string;
@@ -186,30 +187,43 @@ export interface Booking {
   checked_out_at?: string | null;
   cancel_reason?: string | null;
   created_at?: string;
-}
+};
 
-export interface Database {
+type GenericTableRecord = Record<string, unknown>;
+
+type UntypedTable = {
+  Row: GenericTableRecord;
+  Insert: GenericTableRecord;
+  Update: GenericTableRecord;
+  Relationships: [];
+};
+
+export type Database = {
   public: {
     Tables: {
       profiles: {
         Row: Profile;
         Insert: Partial<Profile> & { id: string; full_name: string };
         Update: Partial<Profile>;
+        Relationships: [];
+      };
+      addresses: {
+        Row: Address;
+        Insert: Partial<Address> & { user_id: string; address_line: string };
+        Update: Partial<Address>;
+        Relationships: [];
       };
       caretaker_profiles: {
         Row: CaretakerProfile;
         Insert: Partial<CaretakerProfile> & { id: string; hourly_rate: number };
         Update: Partial<CaretakerProfile>;
-      };
-      services: {
-        Row: Service;
-        Insert: Partial<Service> & { name: string };
-        Update: Partial<Service>;
+        Relationships: [];
       };
       caretaker_services: {
         Row: CaretakerService;
         Insert: CaretakerService;
         Update: Partial<CaretakerService>;
+        Relationships: [];
       };
       caretaker_availability: {
         Row: CaretakerAvailability;
@@ -220,26 +234,31 @@ export interface Database {
           end_time: string;
         };
         Update: Partial<CaretakerAvailability>;
+        Relationships: [];
       };
-      addresses: {
-        Row: Address;
-        Insert: Partial<Address> & { user_id: string; address_line: string };
-        Update: Partial<Address>;
+      services: {
+        Row: Service;
+        Insert: Partial<Service> & { name: string };
+        Update: Partial<Service>;
+        Relationships: [];
       };
       elders: {
         Row: Elder;
         Insert: Partial<Elder> & { family_id: string; full_name: string };
         Update: Partial<Elder>;
+        Relationships: [];
       };
-      careFamily: {
+      carefamily: {
         Row: CareFamily;
         Insert: Partial<CareFamily> & { name: string; created_by: string };
         Update: Partial<CareFamily>;
+        Relationships: [];
       };
       carefamily_members: {
         Row: CareFamilyMember;
         Insert: CareFamilyMember;
         Update: Partial<CareFamilyMember>;
+        Relationships: [];
       };
       bookings: {
         Row: Booking;
@@ -251,10 +270,57 @@ export interface Database {
           hourly_rate: number;
         };
         Update: Partial<Booking>;
+        Relationships: [];
+      };
+      booking_services: {
+        Row: { booking_id: string; service_id: number };
+        Insert: { booking_id: string; service_id: number };
+        Update: Partial<{ booking_id: string; service_id: number }>;
+        Relationships: [];
+      };
+      live_sessions: UntypedTable;
+      medicines: UntypedTable;
+      messages: UntypedTable;
+      notifications: UntypedTable;
+      prescriptions: UntypedTable;
+      reviews: UntypedTable;
+      tasks: UntypedTable;
+    };
+    Views: Record<string, never>;
+    Functions: {
+      search_caretakers: {
+        Args: { p_latitude: number; p_longitude: number; p_search?: string | null };
+        Returns: Record<string, unknown>[];
+      };
+      get_caretaker_profile: {
+        Args: { p_caretaker_id: string };
+        Returns: Record<string, unknown>[];
+      };
+      get_caretaker_reviews: {
+        Args: { p_caretaker_id: string };
+        Returns: Record<string, unknown>[];
+      };
+      get_care_requests_for_caretaker: {
+        Args: { p_caretaker_id: string };
+        Returns: Record<string, unknown>[];
+      };
+      get_user_bookings: {
+        Args: { p_family_id: string };
+        Returns: Record<string, unknown>[];
+      };
+      find_profile_by_email: {
+        Args: { p_email?: string; search_email?: string };
+        Returns: {
+          id: string;
+          full_name: string;
+          email: string | null;
+          phone: string | null;
+          gender: string | null;
+        }[];
       };
     };
   };
-}
+};
 
 export function createClerkSupabaseClient(
   getToken: () => Promise<string | null>,

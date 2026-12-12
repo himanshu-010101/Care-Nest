@@ -1,20 +1,48 @@
 import { useClerk, useUser } from "@clerk/expo";
+import { useSupabase } from "@/hooks/useSupabase";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import {
-  Alert,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import Animated, { FadeInUp } from "react-native-reanimated";
+import { useEffect, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function CareFamilyProfileScreen() {
   const { user } = useUser();
+  const supabase = useSupabase();
   const { signOut } = useClerk();
   const router = useRouter();
+  const [isAvailable, setIsAvailable] = useState(false);
+  const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    supabase
+      .from("caretaker_profiles")
+      .select("is_online")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (typeof data?.is_online === "boolean")
+          setIsAvailable(data.is_online);
+      });
+  }, [supabase, user?.id]);
+
+  const toggleAvailability = async () => {
+    if (!user?.id || isUpdatingAvailability) return;
+    const nextValue = !isAvailable;
+    setIsUpdatingAvailability(true);
+    const { error } = await supabase
+      .from("caretaker_profiles")
+      .update({ is_online: nextValue })
+      .eq("id", user.id);
+    setIsUpdatingAvailability(false);
+    if (error) {
+      Alert.alert("Could not update availability", error.message);
+      return;
+    }
+    setIsAvailable(nextValue);
+  };
 
   const handleSignOut = async () => {
     Alert.alert("Sign Out", "Are you sure you want to sign out?", [
@@ -36,7 +64,10 @@ export default function CareFamilyProfileScreen() {
       items: [
         { label: "Agency & Business Profile", icon: "building.2.fill" },
         { label: "Staff & Team Members", icon: "person.3.fill" },
-        { label: "Certifications & State Licenses", icon: "checkmark.seal.fill" },
+        {
+          label: "Certifications & State Licenses",
+          icon: "checkmark.seal.fill",
+        },
       ],
     },
     {
@@ -58,10 +89,7 @@ export default function CareFamilyProfileScreen() {
   ];
 
   return (
-    <SafeAreaView
-      edges={["top"]}
-      className="flex-1 bg-bgLight dark:bg-bgDark"
-    >
+    <SafeAreaView edges={["top"]} className="flex-1 bg-bgLight dark:bg-bgDark">
       {/* Reanimated Animated.View for distinct smooth transition effect */}
       <Animated.View
         entering={FadeInUp.duration(350).springify()}
@@ -78,13 +106,21 @@ export default function CareFamilyProfileScreen() {
           {/* Agency Card */}
           <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-3xl p-5 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-6 shadow-md items-center">
             <View className="h-20 w-20 rounded-full bg-brown/20 dark:bg-orangeRed/20 items-center justify-center mb-3 border-2 border-brown dark:border-orangeRed">
-              <SymbolView name="building.2.crop.circle.fill" size={38} tintColor="#5C4033" />
+              <SymbolView
+                name="building.2.crop.circle.fill"
+                size={38}
+                tintColor="#5C4033"
+              />
             </View>
             <View className="flex-row items-center mb-0.5">
               <Text className="text-xl font-bold text-textLight dark:text-textDark mr-1">
                 {user?.fullName || "Care Family Network"}
               </Text>
-              <SymbolView name="checkmark.seal.fill" size={16} tintColor="#3b82f6" />
+              <SymbolView
+                name="checkmark.seal.fill"
+                size={16}
+                tintColor="#3b82f6"
+              />
             </View>
             <Text className="text-xs text-[#8E939C]">
               {user?.primaryEmailAddress?.emailAddress}
@@ -95,6 +131,30 @@ export default function CareFamilyProfileScreen() {
               </Text>
             </View>
           </View>
+
+          <TouchableOpacity
+            onPress={toggleAvailability}
+            disabled={isUpdatingAvailability}
+            className="flex-row items-center justify-between bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl p-4 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-6"
+          >
+            <View className="flex-1 mr-4">
+              <Text className="font-bold text-textLight dark:text-textDark">
+                Available for new requests
+              </Text>
+              <Text className="text-xs text-[#8E939C] mt-1">
+                {isAvailable
+                  ? "Users can find and book you nearby."
+                  : "You are hidden from new search results."}
+              </Text>
+            </View>
+            <View
+              className={`w-14 h-8 rounded-full p-1 ${isAvailable ? "bg-green-500" : "bg-[#8E939C]/40"}`}
+            >
+              <View
+                className={`h-6 w-6 rounded-full bg-white ${isAvailable ? "ml-6" : "ml-0"}`}
+              />
+            </View>
+          </TouchableOpacity>
 
           {/* Settings Sections */}
           {sections.map((section, sIdx) => (

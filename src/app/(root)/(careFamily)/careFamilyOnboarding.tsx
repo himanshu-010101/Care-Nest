@@ -1,13 +1,15 @@
+import { OnboardingIllustration } from "@/components/OnboardingIllustration";
 import { useGpsLocation } from "@/hooks/useGpsLocation";
 import { useSupabase } from "@/hooks/useSupabase";
+import { CARE_FAMILY_STEP_ILLUSTRATIONS } from "@/lib/onboardingIllustrations";
 import {
     CareFamilyOnboardingFormValues,
     careFamilyOnboardingSchema,
 } from "@/lib/schemas/onboarding";
 import { useUser } from "@clerk/expo";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Image } from "expo-image";
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "nativewind";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -21,7 +23,6 @@ import {
     TextInput,
     TouchableOpacity,
     View,
-    useWindowDimensions,
 } from "react-native";
 
 const TOTAL_STEPS = 3;
@@ -65,18 +66,10 @@ const SKILL_TAGS = [
   "Night Watch",
 ];
 
-const STEP_ILLUSTRATIONS = [
-  require("@/assets/gifs/careFamilyProfieSetup.gif"),
-  require("@/assets/gifs/careFamilyServices.gif"),
-  require("@/assets/gifs/careFamilyRates.gif"),
-];
-
 export default function CareFamilyOnboardingScreen() {
   const { user } = useUser();
   const supabase = useSupabase();
   const router = useRouter();
-  const { height: windowHeight } = useWindowDimensions();
-  const illustrationHeight = Math.round(windowHeight * (2 / 3));
 
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -85,6 +78,10 @@ export default function CareFamilyOnboardingScreen() {
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [gpsCoords, setGpsCoords] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
 
   const defaultFullName =
     user?.fullName ||
@@ -138,6 +135,7 @@ export default function CareFamilyOnboardingScreen() {
   const handleApplyGpsLocation = useCallback(async () => {
     const res = await fetchAddressFromGps();
     if (res) {
+      setGpsCoords(res.coords ?? null);
       if (res.addressLine) {
         setValue("addressLine", res.addressLine, { shouldValidate: true });
       }
@@ -225,7 +223,7 @@ export default function CareFamilyOnboardingScreen() {
       const radiusNum = parseInt(data.serviceRadiusKm, 10) || 15;
 
       // 1. Upsert Profile to Supabase as caretaker role
-      const { error: profileError } = await (supabase as any).from("profiles").upsert(
+      const { error: profileError } = await supabase.from("profiles").upsert(
         {
           id: userId,
           role: "caretaker",
@@ -238,8 +236,10 @@ export default function CareFamilyOnboardingScreen() {
           city: data.city,
           state: data.state,
           pincode: data.pincode,
+          latitude: gpsCoords?.latitude ?? null,
+          longitude: gpsCoords?.longitude ?? null,
           onboarding_done: true,
-        } as any,
+        },
         { onConflict: "id" },
       );
 
@@ -249,7 +249,7 @@ export default function CareFamilyOnboardingScreen() {
       }
 
       // 2. Upsert Caretaker Profile
-      const { error: caretakerError } = await (supabase as any)
+      const { error: caretakerError } = await supabase
         .from("caretaker_profiles")
         .upsert(
           {
@@ -264,10 +264,13 @@ export default function CareFamilyOnboardingScreen() {
             city: data.city,
             state: data.state,
             pincode: data.pincode,
+            latitude: gpsCoords?.latitude ?? null,
+            longitude: gpsCoords?.longitude ?? null,
             service_radius_km: radiusNum,
             police_verified: data.policeVerified,
+            id_proof_number: data.idProofNumber?.trim() || null,
             verification: "pending",
-          } as any,
+          },
           { onConflict: "id" },
         );
 
@@ -278,14 +281,37 @@ export default function CareFamilyOnboardingScreen() {
 
       // 3. Insert Caretaker Services
       if (data.services.length > 0) {
-        const serviceRows = data.services.map((svcId) => ({
+        const selectedServiceNames = data.services
+          .map((svcId) => AVAILABLE_SERVICES.find((service) => service.id === svcId)?.name)
+          .filter((name): name is string => Boolean(name));
+
+        const { data: serviceRecords, error: serviceLookupError } = await supabase
+          .from("services")
+          .select("id, name")
+          .in("name", selectedServiceNames);
+
+        if (serviceLookupError) {
+          throw new Error(`Care services lookup failed: ${serviceLookupError.message}`);
+        }
+
+        const serviceIdsByName = new Map(
+          (serviceRecords ?? []).map((service) => [service.name, service.id]),
+        );
+
+        if (serviceIdsByName.size !== selectedServiceNames.length) {
+          throw new Error(
+            "One or more selected care services are missing in Supabase. Run supabase/004_care_services.sql.",
+          );
+        }
+
+        const serviceRows = selectedServiceNames.map((serviceName) => ({
           caretaker_id: userId,
-          service_id: svcId,
+          service_id: serviceIdsByName.get(serviceName)!,
         }));
 
-        const { error: servicesError } = await (supabase as any)
+        const { error: servicesError } = await supabase
           .from("caretaker_services")
-          .upsert(serviceRows as any, {
+          .upsert(serviceRows, {
             onConflict: "caretaker_id,service_id",
           });
 
@@ -348,36 +374,19 @@ export default function CareFamilyOnboardingScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       className="flex-1 bg-bgLight dark:bg-bgDark"
     >
+      <StatusBar style="dark" />
       <ScrollView
         contentContainerClassName="flex-grow"
         keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
       >
-        <View
-          style={{
-            height: illustrationHeight,
-            width: "100%",
-            borderBottomWidth: 4,
-            borderBottomColor: "#5C4033",
-            borderBottomLeftRadius: 24,
-            borderBottomRightRadius: 24,
-          }}
-          className="overflow-hidden bg-[#F3E2C8] dark:bg-[#162752] mb-5"
-        >
-          <Image
-            source={STEP_ILLUSTRATIONS[currentStep - 1]}
-            style={{ width: "100%", height: illustrationHeight }}
-            contentFit="contain"
-            autoplay={true}
-            transition={180}
-            accessibilityLabel="Care professional onboarding illustration"
-            onError={(event) =>
-              console.warn(
-                "Unable to load care professional onboarding GIF:",
-                event.error,
-              )
-            }
-          />
-        </View>
+        <OnboardingIllustration
+          source={CARE_FAMILY_STEP_ILLUSTRATIONS[currentStep - 1]}
+          preloadSources={CARE_FAMILY_STEP_ILLUSTRATIONS}
+          accessibilityLabel="Care professional onboarding illustration"
+          errorLogPrefix="Unable to load care professional onboarding GIF:"
+        />
 
         <View className="mt-2 px-6">
           <View className="flex-row gap-2 mb-5">
@@ -531,6 +540,7 @@ export default function CareFamilyOnboardingScreen() {
                   return (
                     <TouchableOpacity
                       key={lang}
+                      cssInterop={false}
                       onPress={() => {
                         let updated: string[];
                         if (isSelected) {
@@ -540,11 +550,24 @@ export default function CareFamilyOnboardingScreen() {
                         }
                         setValue("languages", updated, { shouldValidate: true });
                       }}
-                      className={`px-3.5 py-1.5 rounded-full border-[1px] ${
-                        isSelected
-                          ? "bg-brown dark:bg-[#eb6b31] border-brown dark:border-orangeRed shadow-sm"
-                          : "border-brown/40 dark:border-orangeRed/40 bg-transparent"
-                      }`}
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: isSelected
+                          ? isDark
+                            ? "#eb6b31"
+                            : "#5C4033"
+                          : isDark
+                            ? "rgba(235, 107, 49, 0.4)"
+                            : "rgba(92, 64, 51, 0.4)",
+                        backgroundColor: isSelected
+                          ? isDark
+                            ? "#eb6b31"
+                            : "#5C4033"
+                          : "transparent",
+                      }}
                     >
                       <Text
                         className={`text-xs ${

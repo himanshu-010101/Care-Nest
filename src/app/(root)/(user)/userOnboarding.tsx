@@ -1,13 +1,15 @@
+import { OnboardingIllustration } from "@/components/OnboardingIllustration";
 import { useGpsLocation } from "@/hooks/useGpsLocation";
 import { useSupabase } from "@/hooks/useSupabase";
+import { USER_STEP_ILLUSTRATIONS } from "@/lib/onboardingIllustrations";
 import {
   UserOnboardingFormValues,
   userOnboardingSchema,
 } from "@/lib/schemas/onboarding";
 import { useUser } from "@clerk/expo";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Image } from "expo-image";
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "nativewind";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -21,7 +23,6 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useWindowDimensions,
 } from "react-native";
 
 const TOTAL_STEPS = 4;
@@ -41,19 +42,10 @@ const POPULAR_LANGUAGES = [
   "Malayalam",
 ];
 
-const STEP_ILLUSTRATIONS = [
-  require("@/assets/gifs/elderCareProfile.gif"),
-  require("@/assets/gifs/elderCareAddress.gif"),
-  require("@/assets/gifs/elderCareDetails.gif"),
-  require("@/assets/gifs/elderCareEnvironment.gif"),
-];
-
 export default function UserOnboardingScreen() {
   const { user } = useUser();
   const supabase = useSupabase();
   const router = useRouter();
-  const { height: windowHeight } = useWindowDimensions();
-  const illustrationHeight = Math.round(windowHeight * (2 / 3));
 
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -62,6 +54,10 @@ export default function UserOnboardingScreen() {
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [gpsCoords, setGpsCoords] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
 
   const defaultFullName =
     user?.fullName ||
@@ -119,8 +115,8 @@ export default function UserOnboardingScreen() {
   interface LinkedElderProfile {
     id: string;
     full_name: string;
-    email: string | null;
-    phone: string | null;
+    email?: string | null;
+    phone?: string | null;
     gender?: string | null;
   }
 
@@ -166,14 +162,14 @@ export default function UserOnboardingScreen() {
       let foundUser: LinkedElderProfile | null = null;
 
       // 1. Call secure RPC function with p_email (bypasses RLS safely via SECURITY DEFINER)
-      let { data: rpcData, error: rpcError } = await (supabase as any).rpc(
+      let { data: rpcData, error: rpcError } = await supabase.rpc(
         "find_profile_by_email",
         { p_email: rawEmail }
       );
 
       // Fallback in case the function was created with search_email parameter
       if (rpcError && (rpcError.message?.includes("search_email") || rpcError.code === "PGRST202")) {
-        const retry = await (supabase as any).rpc("find_profile_by_email", {
+        const retry = await supabase.rpc("find_profile_by_email", {
           search_email: rawEmail,
         });
         if (!retry.error && retry.data) {
@@ -189,7 +185,7 @@ export default function UserOnboardingScreen() {
 
       // 2. If no RPC result or RPC not installed, fallback to direct query if permitted
       if (!foundUser && rpcError && rpcError.code === "PGRST202") {
-        const { data: queryData, error: queryError } = await (supabase as any)
+        const { data: queryData, error: queryError } = await supabase
           .from("profiles")
           .select("id, full_name, email, phone, gender")
           .ilike("email", rawEmail)
@@ -262,6 +258,7 @@ export default function UserOnboardingScreen() {
   const handleApplyGpsLocation = useCallback(async () => {
     const res = await fetchAddressFromGps();
     if (res) {
+      setGpsCoords(res.coords ?? null);
       if (res.addressLine) {
         setValue("addressLine", res.addressLine, { shouldValidate: true });
       }
@@ -333,7 +330,7 @@ export default function UserOnboardingScreen() {
       const userId = user.id;
 
       // 1. Upsert Profile to Supabase
-      const { error: profileError } = await (supabase as any)
+      const { error: profileError } = await supabase
         .from("profiles")
         .upsert(
           {
@@ -349,10 +346,12 @@ export default function UserOnboardingScreen() {
             city: data.city,
             state: data.state,
             pincode: data.pincode,
+            latitude: gpsCoords?.latitude ?? null,
+            longitude: gpsCoords?.longitude ?? null,
             emergency_name: data.emergencyName,
             emergency_phone: data.emergencyPhone,
             onboarding_done: true,
-          } as any,
+          },
           { onConflict: "id" },
         );
 
@@ -362,7 +361,7 @@ export default function UserOnboardingScreen() {
       }
 
       // 2. Insert primary address
-      const { error: addressError } = await (supabase as any)
+      const { error: addressError } = await supabase
         .from("addresses")
         .insert({
           user_id: userId,
@@ -372,8 +371,10 @@ export default function UserOnboardingScreen() {
           city: data.city,
           state: data.state,
           pincode: data.pincode,
+          latitude: gpsCoords?.latitude ?? null,
+          longitude: gpsCoords?.longitude ?? null,
           is_default: true,
-        } as any);
+        });
 
       if (addressError) {
         console.error("Supabase addresses insert error:", addressError);
@@ -381,7 +382,7 @@ export default function UserOnboardingScreen() {
       }
 
       // 3. Insert Elder record
-      const { data: elderRecord, error: elderError } = await (supabase as any)
+      const { data: elderRecord, error: elderError } = await supabase
         .from("elders")
         .insert({
           family_id: userId,
@@ -394,7 +395,7 @@ export default function UserOnboardingScreen() {
           allergies: data.allergies || null,
           doctor_name: data.doctorName || null,
           doctor_phone: data.doctorPhone || null,
-        } as any)
+        })
         .select()
         .single();
 
@@ -405,11 +406,11 @@ export default function UserOnboardingScreen() {
 
       // 4. Insert careFamily group record
       const careFamilyName = `${data.elderName}'s Care Nest`;
-      const { data: careFamilyRecord, error: careFamilyError } = await (supabase as any)
+      const { data: careFamilyRecord, error: careFamilyError } = await supabase
         .from("carefamily")
         .insert({
           name: careFamilyName,
-          elder_id: (elderRecord as any)?.id || null,
+          elder_id: elderRecord?.id || null,
           created_by: userId,
           address_line: data.addressLine,
           city: data.city,
@@ -419,7 +420,7 @@ export default function UserOnboardingScreen() {
           has_cctv: data.hasCCTV,
           has_pets: data.hasPets,
           access_instructions: data.accessInstructions || null,
-        } as any)
+        })
         .select()
         .single();
 
@@ -429,17 +430,17 @@ export default function UserOnboardingScreen() {
       }
 
       // 5. Link family member and registered elder in carefamily_members table
-      const careFamilyId = (careFamilyRecord as any)?.id;
+      const careFamilyId = careFamilyRecord?.id;
       if (careFamilyId) {
         // Current user as family sponsor / owner
-        const { error: memberOwnerError } = await (supabase as any)
+        const { error: memberOwnerError } = await supabase
           .from("carefamily_members")
           .upsert(
             {
               carefamily_id: careFamilyId,
               user_id: userId,
               role: "owner",
-            } as any,
+            },
             { onConflict: "carefamily_id,user_id" },
           );
 
@@ -450,14 +451,14 @@ export default function UserOnboardingScreen() {
 
         // If registered elder was linked, add them with role "elder"
         if (linkedElderProfile?.id) {
-          const { error: memberElderError } = await (supabase as any)
+          const { error: memberElderError } = await supabase
             .from("carefamily_members")
             .upsert(
               {
                 carefamily_id: careFamilyId,
                 user_id: linkedElderProfile.id,
                 role: "elder",
-              } as any,
+              },
               { onConflict: "carefamily_id,user_id" },
             );
 
@@ -525,36 +526,19 @@ export default function UserOnboardingScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       className="flex-1 bg-bgLight dark:bg-bgDark"
     >
+      <StatusBar style="dark" />
       <ScrollView
         contentContainerClassName="flex-grow"
         keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
       >
-        <View
-          style={{
-            height: illustrationHeight,
-            width: "100%",
-            borderBottomWidth: 4,
-            borderBottomColor: "#5C4033",
-            borderBottomLeftRadius: 24,
-            borderBottomRightRadius: 24,
-          }}
-          className="overflow-hidden bg-[#F3E2C8] dark:bg-[#162752] mb-5"
-        >
-          <Image
-            source={STEP_ILLUSTRATIONS[currentStep - 1]}
-            style={{ width: "100%", height: illustrationHeight }}
-            contentFit="contain"
-            autoplay={true}
-            transition={180}
-            accessibilityLabel="Elder care onboarding illustration"
-            onError={(event) =>
-              console.warn(
-                "Unable to load elder care onboarding GIF:",
-                event.error,
-              )
-            }
-          />
-        </View>
+        <OnboardingIllustration
+          source={USER_STEP_ILLUSTRATIONS[currentStep - 1]}
+          preloadSources={USER_STEP_ILLUSTRATIONS}
+          accessibilityLabel="Elder care onboarding illustration"
+          errorLogPrefix="Unable to load elder care onboarding GIF:"
+        />
 
         <View className="mt-2 px-6">
           <View className="flex-row gap-2 mb-5">

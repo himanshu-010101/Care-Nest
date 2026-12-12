@@ -31,7 +31,7 @@ export default function UserHomeScreen() {
     async function fetchAddress() {
       if (!user?.id) return;
       try {
-        const { data: addrData } = await (supabase as any)
+        const { data: addrData } = await supabase
           .from("addresses")
           .select("address_line, landmark, city, state, pincode")
           .eq("user_id", user.id)
@@ -39,13 +39,12 @@ export default function UserHomeScreen() {
           .limit(1)
           .maybeSingle();
 
-        const typedAddr = addrData as any;
-        if (typedAddr && isMounted) {
+        if (addrData && isMounted) {
           const parts = [
-            typedAddr.address_line,
-            typedAddr.landmark,
-            typedAddr.city,
-            typedAddr.state,
+            addrData.address_line,
+            addrData.landmark,
+            addrData.city,
+            addrData.state,
           ].filter(Boolean);
           if (parts.length > 0) {
             setAddress(parts.join(", "));
@@ -53,15 +52,14 @@ export default function UserHomeScreen() {
           }
         }
 
-        const { data: profData } = await (supabase as any)
+        const { data: profData } = await supabase
           .from("profiles")
           .select("address_line, city, state")
           .eq("id", user.id)
           .maybeSingle();
 
-        const typedProf = profData as any;
-        if (typedProf && isMounted) {
-          const parts = [typedProf.address_line, typedProf.city, typedProf.state].filter(Boolean);
+        if (profData && isMounted) {
+          const parts = [profData.address_line, profData.city, profData.state].filter(Boolean);
           if (parts.length > 0) {
             setAddress(parts.join(", "));
             return;

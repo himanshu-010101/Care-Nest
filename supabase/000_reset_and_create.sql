@@ -1,0 +1,458 @@
+-- CARENEST DATABASE RESET
+--
+-- DESTRUCTIVE: this removes the current CareNest tables and their data.
+-- Run this once in Supabase SQL Editor, then do not run 001/002 afterwards.
+-- Clerk user IDs are stored as text throughout this schema. Do not use
+-- auth.uid(), because the app authenticates through Clerk.
+
+create extension if not exists pgcrypto;
+
+-- Drop only CareNest objects, not the whole public schema or Supabase internals.
+drop table if exists public.tasks cascade;
+drop table if exists public.reviews cascade;
+drop table if exists public.prescriptions cascade;
+drop table if exists public.notifications cascade;
+drop table if exists public.messages cascade;
+drop table if exists public.medicines cascade;
+drop table if exists public.live_sessions cascade;
+drop table if exists public.bookings cascade;
+drop table if exists public.caretaker_availability cascade;
+drop table if exists public.caretaker_services cascade;
+drop table if exists public.caretaker_profiles cascade;
+drop table if exists public.services cascade;
+drop table if exists public.carefamily_members cascade;
+drop table if exists public.carefamily cascade;
+drop table if exists public.elders cascade;
+drop table if exists public.addresses cascade;
+drop table if exists public.profiles cascade;
+
+drop function if exists public.find_profile_by_email(text);
+drop function if exists public.is_carefamily_member(uuid);
+drop function if exists public.join_carefamily_by_code(text, text);
+drop function if exists public.add_carefamily_owner();
+drop function if exists public.fill_booking_location();
+drop function if exists public.on_booking_accepted();
+drop function if exists public.set_updated_at();
+
+do $$
+begin
+  if exists (select 1 from pg_type where typnamespace = 'public'::regnamespace and typname = 'member_role') then
+    execute 'drop function if exists public.join_carefamily_by_code(text, member_role)';
+  end if;
+end;
+$$;
+
+create table public.profiles (
+  id text primary key,
+  role text not null default 'family' check (role in ('family', 'caretaker', 'admin')),
+  full_name text not null,
+  phone text,
+  alt_phone text,
+  email text,
+  avatar_url text,
+  gender text,
+  date_of_birth date,
+  preferred_language text,
+  address_line text,
+  city text,
+  state text,
+  pincode text,
+  country text not null default 'India',
+  latitude double precision,
+  longitude double precision,
+  emergency_name text,
+  emergency_phone text,
+  push_token text,
+  is_active boolean not null default true,
+  onboarding_done boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.addresses (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null references public.profiles(id) on delete cascade,
+  label text not null default 'Home',
+  address_line text not null,
+  landmark text,
+  city text,
+  state text,
+  pincode text,
+  country text not null default 'India',
+  latitude double precision,
+  longitude double precision,
+  is_default boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table public.elders (
+  id uuid primary key default gen_random_uuid(),
+  family_id text not null references public.profiles(id) on delete cascade,
+  full_name text not null,
+  age integer check (age is null or age between 0 and 150),
+  date_of_birth date,
+  gender text,
+  blood_group text,
+  medical_conditions text,
+  allergies text,
+  mobility text,
+  languages text[] not null default '{}',
+  doctor_name text,
+  doctor_phone text,
+  emergency_name text,
+  emergency_contact text,
+  notes text,
+  photo_url text,
+  created_at timestamptz not null default now()
+);
+
+create table public.carefamily (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  elder_id uuid references public.elders(id) on delete set null,
+  created_by text not null references public.profiles(id) on delete cascade,
+  invite_code text unique,
+  address_line text,
+  landmark text,
+  city text,
+  state text,
+  pincode text,
+  country text not null default 'India',
+  latitude double precision,
+  longitude double precision,
+  floor_no text,
+  has_lift boolean,
+  has_cctv boolean not null default false,
+  has_pets boolean not null default false,
+  access_instructions text,
+  special_instructions text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.carefamily_members (
+  carefamily_id uuid not null references public.carefamily(id) on delete cascade,
+  user_id text not null references public.profiles(id) on delete cascade,
+  role text not null check (role in ('owner', 'family', 'elder', 'caretaker')),
+  can_view_live boolean not null default false,
+  joined_at timestamptz not null default now(),
+  primary key (carefamily_id, user_id)
+);
+
+create table public.services (
+  id bigint generated by default as identity primary key,
+  name text not null unique,
+  icon text,
+  description text
+);
+
+create table public.caretaker_profiles (
+  id text primary key references public.profiles(id) on delete cascade,
+  bio text,
+  experience_years integer not null default 0 check (experience_years >= 0),
+  hourly_rate numeric(10,2) not null check (hourly_rate >= 0),
+  skills text[] not null default '{}',
+  languages text[] not null default '{}',
+  gender text,
+  address_line text,
+  city text,
+  state text,
+  pincode text,
+  latitude double precision,
+  longitude double precision,
+  service_radius_km integer not null default 15 check (service_radius_km > 0),
+  last_latitude double precision,
+  last_longitude double precision,
+  last_seen_at timestamptz,
+  is_online boolean not null default false,
+  police_verified boolean not null default false,
+  background_check_url text,
+  id_proof_url text,
+  certificate_url text,
+  verification text not null default 'pending' check (verification in ('pending', 'approved', 'rejected')),
+  rating_avg numeric(3,2) not null default 0,
+  rating_count integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table public.caretaker_services (
+  caretaker_id text not null references public.caretaker_profiles(id) on delete cascade,
+  service_id bigint not null references public.services(id) on delete cascade,
+  primary key (caretaker_id, service_id)
+);
+
+create table public.caretaker_availability (
+  id uuid primary key default gen_random_uuid(),
+  caretaker_id text not null references public.caretaker_profiles(id) on delete cascade,
+  day_of_week smallint not null check (day_of_week between 0 and 6),
+  start_time time not null,
+  end_time time not null,
+  check (start_time < end_time)
+);
+
+create table public.bookings (
+  id uuid primary key default gen_random_uuid(),
+  family_id text not null references public.profiles(id),
+  caretaker_id text not null references public.profiles(id),
+  elder_id uuid references public.elders(id) on delete set null,
+  carefamily_id uuid references public.carefamily(id) on delete set null,
+  service_id bigint references public.services(id) on delete set null,
+  address_id uuid references public.addresses(id) on delete set null,
+  service_address text,
+  service_latitude double precision,
+  service_longitude double precision,
+  start_time timestamptz not null,
+  end_time timestamptz not null,
+  hours numeric(6,2),
+  hourly_rate numeric(10,2) not null check (hourly_rate >= 0),
+  total_amount numeric(12,2),
+  status text not null default 'requested' check (status in ('requested', 'accepted', 'rejected', 'ongoing', 'completed', 'cancelled')),
+  payment text not null default 'pending' check (payment in ('pending', 'paid', 'refunded')),
+  special_instructions text,
+  checked_in_at timestamptz,
+  checked_out_at timestamptz,
+  cancel_reason text,
+  created_at timestamptz not null default now(),
+  check (end_time > start_time)
+);
+
+-- Supporting tables represented by the app's database types. These remain
+-- deliberately small until their screens define additional fields.
+create table public.live_sessions (
+  id uuid primary key default gen_random_uuid(),
+  carefamily_id uuid references public.carefamily(id) on delete cascade,
+  requested_by text references public.profiles(id) on delete cascade,
+  status text not null default 'requested',
+  created_at timestamptz not null default now()
+);
+
+create table public.medicines (
+  id uuid primary key default gen_random_uuid(),
+  elder_id uuid references public.elders(id) on delete cascade,
+  name text not null,
+  instructions text,
+  created_at timestamptz not null default now()
+);
+
+create table public.messages (
+  id uuid primary key default gen_random_uuid(),
+  carefamily_id uuid references public.carefamily(id) on delete cascade,
+  sender_id text references public.profiles(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+create table public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id text references public.profiles(id) on delete cascade,
+  title text not null,
+  body text,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table public.prescriptions (
+  id uuid primary key default gen_random_uuid(),
+  elder_id uuid references public.elders(id) on delete cascade,
+  title text not null,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+create table public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  booking_id uuid references public.bookings(id) on delete cascade,
+  reviewer_id text references public.profiles(id) on delete cascade,
+  caretaker_id text references public.profiles(id) on delete cascade,
+  rating smallint not null check (rating between 1 and 5),
+  comment text,
+  created_at timestamptz not null default now()
+);
+
+create table public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  elder_id uuid references public.elders(id) on delete cascade,
+  assigned_to text references public.profiles(id) on delete set null,
+  title text not null,
+  status text not null default 'pending' check (status in ('pending', 'done', 'skipped')),
+  due_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index profiles_email_idx on public.profiles(lower(email));
+create index addresses_user_idx on public.addresses(user_id);
+create index elders_family_idx on public.elders(family_id);
+create index carefamily_owner_idx on public.carefamily(created_by);
+create index caretaker_city_idx on public.caretaker_profiles(city);
+create index bookings_family_idx on public.bookings(family_id);
+create index bookings_caretaker_idx on public.bookings(caretaker_id);
+
+insert into public.services (name, icon, description) values
+  ('Personal Care', 'heart', 'Daily personal assistance and companionship'),
+  ('Medication Support', 'pill', 'Medication reminders and assistance'),
+  ('Mobility Assistance', 'accessibility', 'Support with safe movement and transfers')
+on conflict (name) do nothing;
+
+create function public.set_updated_at()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+create trigger trg_profiles_updated before update on public.profiles
+for each row execute function public.set_updated_at();
+create trigger trg_carefamily_updated before update on public.carefamily
+for each row execute function public.set_updated_at();
+
+create function public.add_carefamily_owner()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  insert into public.carefamily_members (carefamily_id, user_id, role)
+  values (new.id, new.created_by, 'owner')
+  on conflict (carefamily_id, user_id) do nothing;
+  return new;
+end;
+$$;
+
+create trigger trg_carefamily_owner after insert on public.carefamily
+for each row execute function public.add_carefamily_owner();
+
+create function public.is_carefamily_member(gid uuid)
+returns boolean language sql stable security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.carefamily_members m
+    where m.carefamily_id = gid
+      and m.user_id = (auth.jwt() ->> 'sub')
+  );
+$$;
+
+create function public.find_profile_by_email(p_email text)
+returns table (id text, full_name text, email text, phone text, gender text)
+language sql stable security definer set search_path = public
+as $$
+  select p.id, p.full_name, p.email, p.phone, p.gender
+  from public.profiles p
+  where lower(p.email) = lower(trim(p_email)) and p.is_active
+  limit 1;
+$$;
+
+create function public.join_carefamily_by_code(code text, member_type text default 'family')
+returns uuid language plpgsql security definer set search_path = public
+as $$
+declare gid uuid; clerk_user_id text := auth.jwt() ->> 'sub';
+begin
+  if clerk_user_id is null then raise exception 'Not authenticated'; end if;
+  select id into gid from public.carefamily
+  where invite_code = trim(code) and is_active;
+  if gid is null then raise exception 'Invalid invite code'; end if;
+  insert into public.carefamily_members (carefamily_id, user_id, role)
+  values (gid, clerk_user_id,
+    case when member_type in ('owner', 'caretaker') then 'family' else member_type end)
+  on conflict (carefamily_id, user_id) do nothing;
+  return gid;
+end;
+$$;
+
+create function public.fill_booking_location()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  if new.service_latitude is null and new.carefamily_id is not null then
+    select concat_ws(', ', c.address_line, c.landmark, c.city, c.pincode),
+           c.latitude, c.longitude
+      into new.service_address, new.service_latitude, new.service_longitude
+      from public.carefamily c where c.id = new.carefamily_id;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_booking_location before insert or update on public.bookings
+for each row execute function public.fill_booking_location();
+
+create function public.on_booking_accepted()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  if new.status = 'accepted' and old.status = 'requested' and new.carefamily_id is not null then
+    insert into public.carefamily_members (carefamily_id, user_id, role)
+    values (new.carefamily_id, new.caretaker_id, 'caretaker')
+    on conflict (carefamily_id, user_id) do nothing;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_booking_accepted after update of status on public.bookings
+for each row execute function public.on_booking_accepted();
+
+-- RLS and grants
+grant usage on schema public to anon, authenticated;
+grant select on public.services to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.find_profile_by_email(text) to authenticated;
+grant execute on function public.is_carefamily_member(uuid) to authenticated;
+grant execute on function public.join_carefamily_by_code(text, text) to authenticated;
+
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant usage, select on sequences to authenticated;
+
+alter table public.profiles enable row level security;
+alter table public.addresses enable row level security;
+alter table public.elders enable row level security;
+alter table public.carefamily enable row level security;
+alter table public.carefamily_members enable row level security;
+alter table public.services enable row level security;
+alter table public.caretaker_profiles enable row level security;
+alter table public.caretaker_services enable row level security;
+alter table public.caretaker_availability enable row level security;
+alter table public.bookings enable row level security;
+
+create policy profiles_own on public.profiles for all to authenticated
+using (id = auth.jwt() ->> 'sub') with check (id = auth.jwt() ->> 'sub');
+create policy addresses_own on public.addresses for all to authenticated
+using (user_id = auth.jwt() ->> 'sub') with check (user_id = auth.jwt() ->> 'sub');
+create policy elders_own on public.elders for all to authenticated
+using (family_id = auth.jwt() ->> 'sub') with check (family_id = auth.jwt() ->> 'sub');
+create policy carefamily_read on public.carefamily for select to authenticated
+using (created_by = auth.jwt() ->> 'sub' or public.is_carefamily_member(id));
+create policy carefamily_insert on public.carefamily for insert to authenticated
+with check (created_by = auth.jwt() ->> 'sub');
+create policy carefamily_update on public.carefamily for update to authenticated
+using (created_by = auth.jwt() ->> 'sub') with check (created_by = auth.jwt() ->> 'sub');
+create policy carefamily_delete on public.carefamily for delete to authenticated
+using (created_by = auth.jwt() ->> 'sub');
+create policy carefamily_members_read on public.carefamily_members for select to authenticated
+using (user_id = auth.jwt() ->> 'sub' or exists (
+  select 1 from public.carefamily c where c.id = carefamily_id and c.created_by = auth.jwt() ->> 'sub'));
+create policy carefamily_members_insert on public.carefamily_members for insert to authenticated
+with check (exists (
+  select 1 from public.carefamily c where c.id = carefamily_id and c.created_by = auth.jwt() ->> 'sub'));
+create policy carefamily_members_update on public.carefamily_members for update to authenticated
+using (exists (
+  select 1 from public.carefamily c where c.id = carefamily_id and c.created_by = auth.jwt() ->> 'sub'))
+with check (exists (
+  select 1 from public.carefamily c where c.id = carefamily_id and c.created_by = auth.jwt() ->> 'sub'));
+create policy carefamily_members_delete on public.carefamily_members for delete to authenticated
+using (exists (
+  select 1 from public.carefamily c where c.id = carefamily_id and c.created_by = auth.jwt() ->> 'sub'));
+create policy services_read on public.services for select to anon, authenticated using (true);
+create policy caretaker_profiles_read on public.caretaker_profiles for select to authenticated using (true);
+create policy caretaker_profiles_write on public.caretaker_profiles for all to authenticated
+using (id = auth.jwt() ->> 'sub') with check (id = auth.jwt() ->> 'sub');
+create policy caretaker_services_read on public.caretaker_services for select to authenticated using (true);
+create policy caretaker_services_write on public.caretaker_services for all to authenticated
+using (caretaker_id = auth.jwt() ->> 'sub') with check (caretaker_id = auth.jwt() ->> 'sub');
+create policy caretaker_availability_read on public.caretaker_availability for select to authenticated using (true);
+create policy caretaker_availability_write on public.caretaker_availability for all to authenticated
+using (caretaker_id = auth.jwt() ->> 'sub') with check (caretaker_id = auth.jwt() ->> 'sub');
+create policy bookings_participant on public.bookings for all to authenticated
+using (family_id = auth.jwt() ->> 'sub' or caretaker_id = auth.jwt() ->> 'sub')
+with check (family_id = auth.jwt() ->> 'sub' or caretaker_id = auth.jwt() ->> 'sub');

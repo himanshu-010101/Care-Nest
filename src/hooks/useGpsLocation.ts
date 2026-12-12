@@ -62,10 +62,18 @@ export function useGpsLocation() {
       });
 
       if (!addresses || addresses.length === 0) {
-        setLocationError(
-          "No street address could be resolved for your coordinates."
-        );
-        return null;
+        // Coordinates are still useful even when reverse geocoding cannot
+        // resolve a street address. Keep them so the caller can persist GPS
+        // location and let the user enter the address manually.
+        setLocationSuccess(true);
+        return {
+          addressLine: "",
+          landmark: "",
+          city: "",
+          state: "",
+          pincode: "",
+          coords: { latitude, longitude },
+        };
       }
 
       const item = addresses[0];

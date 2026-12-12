@@ -1,9 +1,11 @@
+import { prefetchOnboardingIllustrations } from "@/components/OnboardingIllustration";
+import { USER_STEP_ILLUSTRATIONS } from "@/lib/onboardingIllustrations";
 import { codeSchema, SignUpFormValues, signUpSchema } from "@/lib/schemas/auth";
 import { useClerk, useSignUp } from "@clerk/expo";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useRouter } from "expo-router";
 import { useColorScheme } from "nativewind";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
   ActivityIndicator,
@@ -32,6 +34,21 @@ export default function SignUp() {
   const [pendingVerification, setPendingVerification] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
+
+  useEffect(() => {
+    if (!pendingVerification) {
+      return;
+    }
+
+    let cancelled = false;
+    void prefetchOnboardingIllustrations([USER_STEP_ILLUSTRATIONS[0]], {
+      isCancelled: () => cancelled,
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingVerification]);
 
   const isLoading = fetchStatus === "fetching";
   const placeholderColor = isDark ? "#8E939C" : "#8E939C";
