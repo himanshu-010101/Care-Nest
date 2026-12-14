@@ -1,3 +1,4 @@
+import { GradientBackdrop } from "@/components/GradientBackdrop";
 import { prefetchOnboardingIllustrations } from "@/components/OnboardingIllustration";
 import { CARE_FAMILY_STEP_ILLUSTRATIONS } from "@/lib/onboardingIllustrations";
 import { codeSchema, SignUpFormValues, signUpSchema } from "@/lib/schemas/auth";
@@ -168,8 +169,9 @@ export default function CareFamilySignUp() {
     return (
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1 bg-bgLight dark:bg-bgDark"
+        className="flex-1 bg-transparent"
       >
+      <GradientBackdrop />
         <ScrollView
           contentContainerClassName="flex-grow justify-center px-6 py-12"
           keyboardShouldPersistTaps="handled"
@@ -180,12 +182,12 @@ export default function CareFamilySignUp() {
             resizeMode="contain"
           />
 
-          <View className="mt-4">
+          <View className="mt-4 rounded-3xl border border-surfaceBorderLight bg-surfaceLight p-5 shadow-lg dark:border-surfaceBorderDark dark:bg-surfaceDark">
             <Text className="text-3xl font-bold text-textLight dark:text-textDark mb-2 leading-tight text-center">
               Verify Care Family Email
             </Text>
 
-            <Text className="text-base font-semibold text-[#8E939C] mb-2 leading-tight text-center">
+            <Text className="text-base font-semibold text-mutedLight dark:text-mutedDark mb-2 leading-tight text-center">
               Care Today, Comfort Always
             </Text>
 
@@ -218,7 +220,7 @@ export default function CareFamilySignUp() {
                   onBlur={onBlur}
                   keyboardType="number-pad"
                   autoCapitalize="none"
-                  className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark text-center text-xl tracking-widest mb-2"
+                  className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark text-center text-xl tracking-widest mb-2"
                 />
               )}
             />
@@ -231,19 +233,19 @@ export default function CareFamilySignUp() {
             <TouchableOpacity
               onPress={() => handleCodeSubmit(onVerifyPress)()}
               disabled={isVerifying}
-              className="w-3/4 bg-brown self-center dark:bg-[#eb6b31] py-4 rounded-full justify-center items-center mt-3 mb-4"
+              className="w-2/3 bg-brown self-center dark:bg-actionDark border border-surfaceBorderLight dark:border-surfaceBorderDark py-4 rounded-full justify-center items-center mt-3 mb-4"
             >
               {isVerifying ? (
                 <ActivityIndicator color="#FDF6E9" />
               ) : (
-                <Text className="text-lg font-bold text-textDark">
+                <Text className="text-lg font-bold text-white">
                   Verify & Complete
                 </Text>
               )}
             </TouchableOpacity>
 
             <View className="flex-row justify-center items-center gap-1 mt-2">
-              <Text className="text-[#8E939C]">
+              <Text className="text-mutedLight dark:text-mutedDark">
                 {"Didn't receive the code?"}
               </Text>
               <TouchableOpacity onPress={onResendCode}>
@@ -265,7 +267,7 @@ export default function CareFamilySignUp() {
               }}
               className="mt-6 items-center"
             >
-              <Text className="text-sm text-[#8E939C] underline">
+              <Text className="text-sm text-mutedLight dark:text-mutedDark underline">
                 Wrong email? Edit sign-up details
               </Text>
             </TouchableOpacity>
@@ -281,8 +283,9 @@ export default function CareFamilySignUp() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      className="flex-1 bg-bgLight dark:bg-bgDark"
+      className="flex-1 bg-transparent"
     >
+      <GradientBackdrop />
       <ScrollView
         contentContainerClassName="flex-grow justify-center px-6 py-12"
         keyboardShouldPersistTaps="handled"
@@ -293,12 +296,12 @@ export default function CareFamilySignUp() {
           resizeMode="contain"
         />
 
-        <View className="mt-4">
+        <View className="mt-4 rounded-3xl border border-surfaceBorderLight bg-surfaceLight p-5 shadow-lg dark:border-surfaceBorderDark dark:bg-surfaceDark">
           <Text className="text-3xl font-bold text-textLight dark:text-textDark mb-2 leading-tight text-center">
             Join as Care Family
           </Text>
 
-          <Text className="text-lg font-semibold text-[#8E939C] dark:text-[#8E939C] mb-2 leading-tight text-center pb-6">
+          <Text className="text-lg font-semibold text-mutedLight dark:text-mutedDark dark:text-mutedLight dark:text-mutedDark mb-2 leading-tight text-center pb-6">
             Empower Families, Provide Comfort
           </Text>
 
@@ -321,7 +324,7 @@ export default function CareFamilySignUp() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     autoCapitalize="words"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -344,7 +347,7 @@ export default function CareFamilySignUp() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     autoCapitalize="words"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -368,7 +371,7 @@ export default function CareFamilySignUp() {
                 onBlur={onBlur}
                 autoCapitalize="none"
                 keyboardType="email-address"
-                className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
               />
             )}
           />
@@ -390,7 +393,7 @@ export default function CareFamilySignUp() {
                 onBlur={onBlur}
                 autoCapitalize="none"
                 secureTextEntry
-                className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
               />
             )}
           />
@@ -408,12 +411,12 @@ export default function CareFamilySignUp() {
           <TouchableOpacity
             onPress={() => handleSubmit(onSignUpPress)()}
             disabled={isLoading}
-            className="w-3/4 bg-brown self-center dark:bg-[#eb6b31] py-4 rounded-full justify-center items-center mt-3 mb-4"
+            className="w-2/3 bg-brown self-center dark:bg-actionDark border border-surfaceBorderLight dark:border-surfaceBorderDark py-4 rounded-full justify-center items-center mt-3 mb-4"
           >
             {isLoading ? (
               <ActivityIndicator color="#FDF6E9" />
             ) : (
-              <Text className="text-lg font-bold text-textDark">
+              <Text className="text-lg font-bold text-white">
                 Register Care Family
               </Text>
             )}
@@ -421,7 +424,7 @@ export default function CareFamilySignUp() {
         </View>
 
         <View className="flex-row justify-center mt-2">
-          <Text className="text-[#8E939C]">Already have an Account? </Text>
+          <Text className="text-mutedLight dark:text-mutedDark">Already have an Account? </Text>
           <Link href="/(auth)/(careFamily)/careFamilySignIn">
             <Text className="font-semibold text-blue-400 shrink-0">
               Sign-In{"   "}
@@ -431,7 +434,7 @@ export default function CareFamilySignUp() {
 
         {/* Link back to User Registration */}
         <View className="mt-8 pt-6 border-t border-[#8E939C]/30 items-center">
-          <Text className="text-sm text-[#8E939C] mb-2 text-center">
+          <Text className="text-sm text-mutedLight dark:text-mutedDark mb-2 text-center">
             Looking for personal care assistance instead?
           </Text>
           <TouchableOpacity

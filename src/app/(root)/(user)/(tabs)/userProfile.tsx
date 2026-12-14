@@ -1,8 +1,11 @@
+import { GradientBackdrop } from "@/components/GradientBackdrop";
 import { useClerk, useUser } from "@clerk/expo";
+import { useTabSwipe } from "@/hooks/useTabSwipe";
 import { useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { FontAwesomeSymbol as SymbolView } from "@/components/FontAwesomeSymbol";
 import {
   Alert,
+  Platform,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -12,6 +15,16 @@ import Animated, { FadeInUp } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function UserProfileScreen() {
+  const tabSwipe = useTabSwipe(
+    [
+      { path: "/(root)/(user)/(tabs)/(main)/home" },
+      { path: "/(root)/(user)/(tabs)/(main)/search" },
+      { path: "/(root)/(user)/(tabs)/(main)/group" },
+      { path: "/(root)/(user)/(tabs)/(main)/bookings" },
+      { path: "/(root)/(user)/(tabs)/userProfile" },
+    ],
+    "/(root)/(user)/(tabs)/userProfile",
+  );
   const { user } = useUser();
   const { signOut } = useClerk();
   const router = useRouter();
@@ -59,8 +72,10 @@ export default function UserProfileScreen() {
   return (
     <SafeAreaView
       edges={["top"]}
-      className="flex-1 bg-bgLight dark:bg-bgDark"
+      className="flex-1 bg-transparent"
+      {...tabSwipe.panHandlers}
     >
+      <GradientBackdrop />
       {/* Reanimated Animated.View for distinct smooth transition effect */}
       <Animated.View
         entering={FadeInUp.duration(350).springify()}
@@ -68,21 +83,22 @@ export default function UserProfileScreen() {
       >
         <ScrollView
           contentContainerClassName="px-5 pt-3 pb-12"
+          contentContainerStyle={Platform.OS === "android" ? { paddingBottom: 128 } : undefined}
           showsVerticalScrollIndicator={false}
         >
-          <Text className="text-2xl font-bold text-textLight dark:text-textDark mb-4">
+          <Text className="text-2xl font-bold text-white mb-4">
             My Profile
           </Text>
 
           {/* User Card */}
-          <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-3xl p-5 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-6 shadow-md items-center">
+          <View className="bg-surfaceLight dark:bg-surfaceDark rounded-3xl p-5 border mb-6 shadow-md items-center border-surfaceBorderLight dark:border-surfaceBorderDark">
             <View className="h-20 w-20 rounded-full bg-brown/20 dark:bg-orangeRed/20 items-center justify-center mb-3 border-2 border-brown dark:border-orangeRed">
               <SymbolView name="person.fill" size={36} tintColor="#5C4033" />
             </View>
             <Text className="text-xl font-bold text-textLight dark:text-textDark">
               {user?.fullName || "CareNest Member"}
             </Text>
-            <Text className="text-xs text-[#8E939C] mt-0.5">
+            <Text className="text-xs text-mutedLight dark:text-mutedDark mt-0.5">
               {user?.primaryEmailAddress?.emailAddress}
             </Text>
             <View className="bg-brown/10 dark:bg-orangeRed/15 px-3 py-1 rounded-full mt-3">
@@ -95,10 +111,10 @@ export default function UserProfileScreen() {
           {/* Settings Sections */}
           {sections.map((section, sIdx) => (
             <View key={sIdx} className="mb-5">
-              <Text className="text-xs font-bold uppercase tracking-wider text-[#8E939C] mb-2 px-1">
+              <Text className="text-xs font-bold uppercase tracking-wider text-mutedLight dark:text-mutedDark mb-2 px-1">
                 {section.title}
               </Text>
-              <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl border-[1.5px] border-brown/25 dark:border-orangeRed/35 overflow-hidden shadow-md">
+              <View className="bg-surfaceLight dark:bg-surfaceDark rounded-2xl border overflow-hidden shadow-md border-surfaceBorderLight dark:border-surfaceBorderDark">
                 {section.items.map((item, iIdx) => (
                   <TouchableOpacity
                     key={iIdx}

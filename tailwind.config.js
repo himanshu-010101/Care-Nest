@@ -22,6 +22,13 @@ module.exports = {
         textDark: "#FDF6E9",
         brown: "#5C4033",
         orangeRed: "#e08b65",
+        actionDark: "#C73D17", // Orange-red action shade with readable white text.
+        surfaceLight: "rgba(255, 252, 246, 0.90)",
+        surfaceDark: "rgba(7, 19, 45, 0.90)",
+        surfaceBorderLight: "rgba(255, 255, 255, 0.88)",
+        surfaceBorderDark: "rgba(255, 255, 255, 0.28)",
+        mutedLight: "#5D5B62",
+        mutedDark: "#C6D2E1",
         beige: {
           DEFAULT: "#FDF6E9",
           50: "#FFFCF6",

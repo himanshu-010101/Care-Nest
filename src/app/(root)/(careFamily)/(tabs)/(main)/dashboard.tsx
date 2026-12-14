@@ -1,11 +1,14 @@
+import { GradientBackdrop } from "@/components/GradientBackdrop";
 import { useSupabase } from "@/hooks/useSupabase";
+import { useTabSwipe } from "@/hooks/useTabSwipe";
 import { useUser } from "@clerk/expo";
-import { Ionicons } from "@expo/vector-icons";
+import { FontAwesomeIon as Ionicons } from "@/components/FontAwesomeIon";
 import { useRouter } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useEffect, useState } from "react";
 import {
   Image,
+  Platform,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -14,6 +17,15 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function CareFamilyDashboardScreen() {
+  const tabSwipe = useTabSwipe(
+    [
+      { path: "/(root)/(careFamily)/(tabs)/(main)/dashboard" },
+      { path: "/(root)/(careFamily)/(tabs)/(main)/jobs" },
+      { path: "/(root)/(careFamily)/(tabs)/(main)/groups" },
+      { path: "/(root)/(careFamily)/(tabs)/careProfile" },
+    ],
+    "/(root)/(careFamily)/(tabs)/(main)/dashboard",
+  );
   const { user } = useUser();
   const supabase = useSupabase();
   const router = useRouter();
@@ -93,10 +105,13 @@ export default function CareFamilyDashboardScreen() {
   return (
     <SafeAreaView
       edges={["top"]}
-      className="flex-1 bg-bgLight dark:bg-bgDark"
+      className="flex-1 bg-transparent"
+      {...tabSwipe.panHandlers}
     >
+      <GradientBackdrop />
       <ScrollView
         contentContainerClassName="px-5 pt-4 pb-12"
+        contentContainerStyle={Platform.OS === "android" ? { paddingBottom: 128 } : undefined}
         showsVerticalScrollIndicator={false}
       >
         {/* Header: App Logo Name Image */}
@@ -111,29 +126,43 @@ export default function CareFamilyDashboardScreen() {
             onPress={() =>
               router.push("/(root)/(careFamily)/(tabs)/careProfile" as any)
             }
-            className="h-10 w-10 rounded-full bg-brown/15 dark:bg-orangeRed/20 items-center justify-center border border-brown/20 dark:border-orangeRed/30"
+            className="h-10 w-10 rounded-full bg-white/15 items-center justify-center border border-white/40"
           >
             <Ionicons
               name="business"
               size={18}
-              color={isDark ? "#e08b65" : "#5C4033"}
+              color="#FFFFFF"
             />
           </TouchableOpacity>
         </View>
 
+        <TouchableOpacity
+          onPress={() => router.push("/(root)/(careFamily)/(tabs)/(main)/groups")}
+          accessibilityRole="button"
+          accessibilityLabel="Open CareFamily groups and chats"
+          className="mb-5 flex-row items-center rounded-2xl border border-surfaceBorderLight bg-surfaceLight p-4 dark:border-surfaceBorderDark dark:bg-surfaceDark"
+        >
+          <Ionicons name="chatbubbles-outline" size={24} color={isDark ? "#e08b65" : "#5C4033"} />
+          <View className="ml-3 flex-1">
+            <Text className="text-base font-bold text-textLight dark:text-textDark">CareFamily Groups & Chats</Text>
+            <Text className="mt-1 text-xs text-mutedLight dark:text-mutedDark">Open chats with your care clients</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#8E939C" />
+        </TouchableOpacity>
+
         {/* Agency Provider Name & Address */}
         <View className="mb-5">
-          <Text className="text-2xl font-extrabold text-textLight dark:text-textDark tracking-tight">
+          <Text className="text-2xl font-extrabold text-white tracking-tight">
             {familyName}
           </Text>
           <View className="flex-row items-center mt-1">
             <Ionicons
               name="location-sharp"
               size={15}
-              color={isDark ? "#e08b65" : "#5C4033"}
+              color="#FFFFFF"
             />
             <Text
-              className="text-xs font-semibold text-[#8E939C] ml-1 flex-1"
+              className="text-xs font-semibold text-white/80 ml-1 flex-1"
               numberOfLines={1}
             >
               {agencyAddress}
@@ -146,10 +175,10 @@ export default function CareFamilyDashboardScreen() {
           {metrics.map((m, idx) => (
             <View
               key={idx}
-              className="w-[48%] bg-[#F3E2C8] dark:bg-[#162752] p-4 rounded-2xl border-[1.5px] border-brown/25 dark:border-orangeRed/35 shadow-md"
+              className="w-[48%] bg-surfaceLight dark:bg-surfaceDark p-4 rounded-2xl border shadow-md border-surfaceBorderLight dark:border-surfaceBorderDark"
             >
               <View className="flex-row items-center justify-between mb-2">
-                <Text className="text-xs text-[#8E939C] font-medium">
+                <Text className="text-xs text-mutedLight dark:text-mutedDark font-medium">
                   {m.label}
                 </Text>
                 <Ionicons
@@ -166,16 +195,16 @@ export default function CareFamilyDashboardScreen() {
         </View>
 
         {/* Quick Action Banner */}
-        <View className="bg-brown dark:bg-[#1C3268] border-[1.5px] border-brown/40 dark:border-orangeRed/60 rounded-3xl p-5 mb-6 shadow-xl">
-          <Text className="text-lg font-bold text-[#FDF6E9] mb-1">
+        <View className="mb-6 rounded-3xl border border-surfaceBorderLight bg-brown/90 p-5 shadow-xl dark:border-surfaceBorderDark dark:bg-navy/90">
+          <Text className="text-lg font-bold text-white mb-1">
             New Client Requests Available
           </Text>
-          <Text className="text-xs text-[#FDF6E9]/80 mb-4 leading-relaxed">
+          <Text className="text-xs text-white/80 mb-4 leading-relaxed">
             There are 4 new care inquiries in your area matching your certifications.
           </Text>
           <TouchableOpacity
             onPress={() => router.push("/(root)/(careFamily)/(tabs)/(main)/jobs")}
-            className="bg-[#FDF6E9] dark:bg-[#eb6b31] py-2.5 px-4 rounded-full self-start shadow-sm"
+            className="bg-[#FDF6E9] dark:bg-actionDark py-2.5 px-4 rounded-full self-start shadow-sm"
           >
             <Text className="text-xs font-bold text-brown dark:text-textDark">
               Review Open Requests
@@ -185,11 +214,11 @@ export default function CareFamilyDashboardScreen() {
 
         {/* Today's Schedule */}
         <View className="mb-6">
-          <View className="flex-row items-center justify-between mb-3">
+          <View className="mb-3 flex-row items-center justify-between rounded-xl border border-surfaceBorderLight bg-surfaceLight px-3 py-2 dark:border-surfaceBorderDark dark:bg-surfaceDark">
             <Text className="text-lg font-bold text-textLight dark:text-textDark">
               {"Today's Care Schedule"}
             </Text>
-            <Text className="text-xs font-semibold text-[#8E939C]">
+            <Text className="text-xs font-semibold text-mutedLight dark:text-mutedDark">
               2 sessions
             </Text>
           </View>
@@ -197,7 +226,7 @@ export default function CareFamilyDashboardScreen() {
           {todaySessions.map((session) => (
             <View
               key={session.id}
-              className="bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl p-4 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-3 shadow-md"
+              className="bg-surfaceLight dark:bg-surfaceDark rounded-2xl p-4 border mb-3 shadow-md border-surfaceBorderLight dark:border-surfaceBorderDark"
             >
               <View className="flex-row justify-between items-start mb-1">
                 <Text className="font-bold text-base text-textLight dark:text-textDark flex-1 mr-2">
@@ -222,18 +251,18 @@ export default function CareFamilyDashboardScreen() {
                 </View>
               </View>
 
-              <Text className="text-xs text-[#8E939C] mb-2">
+              <Text className="text-xs text-mutedLight dark:text-mutedDark mb-2">
                 {session.service}
               </Text>
 
               <View className="flex-row items-center justify-between pt-2 border-t border-brown/20 dark:border-orangeRed/25">
                 <View className="flex-row items-center">
                   <Ionicons name="time" size={12} color="#8E939C" />
-                  <Text className="text-xs font-medium text-[#8E939C] ml-1.5">
+                  <Text className="text-xs font-medium text-mutedLight dark:text-mutedDark ml-1.5">
                     {session.time}
                   </Text>
                 </View>
-                <Text className="text-xs text-[#8E939C]">
+                <Text className="text-xs text-mutedLight dark:text-mutedDark">
                   {session.address}
                 </Text>
               </View>

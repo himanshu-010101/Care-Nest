@@ -1,3 +1,4 @@
+import { GradientBackdrop } from "@/components/GradientBackdrop";
 import { OnboardingIllustration } from "@/components/OnboardingIllustration";
 import { useGpsLocation } from "@/hooks/useGpsLocation";
 import { useSupabase } from "@/hooks/useSupabase";
@@ -340,6 +341,7 @@ export default function UserOnboardingScreen() {
             phone: data.phone,
             alt_phone: data.altPhone || null,
             email: user.primaryEmailAddress?.emailAddress || null,
+            avatar_url: user.imageUrl || null,
             gender: data.gender,
             preferred_language: data.preferredLanguage,
             address_line: data.addressLine,
@@ -416,6 +418,8 @@ export default function UserOnboardingScreen() {
           city: data.city,
           state: data.state,
           pincode: data.pincode,
+          latitude: gpsCoords?.latitude ?? null,
+          longitude: gpsCoords?.longitude ?? null,
           has_lift: data.hasLift,
           has_cctv: data.hasCCTV,
           has_pets: data.hasPets,
@@ -524,9 +528,10 @@ export default function UserOnboardingScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      className="flex-1 bg-bgLight dark:bg-bgDark"
+      className="flex-1 bg-transparent"
     >
-      <StatusBar style="dark" />
+      <GradientBackdrop />
+      <StatusBar style="auto" />
       <ScrollView
         contentContainerClassName="flex-grow"
         keyboardShouldPersistTaps="handled"
@@ -540,7 +545,7 @@ export default function UserOnboardingScreen() {
           errorLogPrefix="Unable to load elder care onboarding GIF:"
         />
 
-        <View className="mt-2 px-6">
+        <View className="mx-4 mt-2 rounded-3xl border border-surfaceBorderLight bg-surfaceLight px-5 py-6 dark:border-surfaceBorderDark dark:bg-surfaceDark">
           <View className="flex-row gap-2 mb-5">
             {Array.from({ length: TOTAL_STEPS }, (_, index) => (
               <View
@@ -568,7 +573,7 @@ export default function UserOnboardingScreen() {
             {currentStep === 4 && "Household & Environment"}
           </Text>
 
-          <Text className="text-base font-semibold text-[#8E939C] mb-5 text-center">
+          <Text className="text-base font-semibold text-mutedLight dark:text-mutedDark mb-5 text-center">
             Step{" "}
             <Text className="font-extrabold text-brown dark:text-orangeRed">
               {currentStep}
@@ -581,6 +586,16 @@ export default function UserOnboardingScreen() {
               {currentStep === 4 && "Access & Safety Instructions"}
             </Text>
           </Text>
+
+          {currentStep === 1 && (
+            <TouchableOpacity
+              onPress={() => router.push("/(root)/(user)/joinCircleOnboarding")}
+              className="mb-5 items-center rounded-2xl border border-brown/30 dark:border-orangeRed/40 px-4 py-3"
+            >
+              <Text className="font-bold text-brown dark:text-orangeRed">Joining someone else’s care circle?</Text>
+              <Text className="mt-1 text-center text-xs text-mutedLight dark:text-mutedDark">Use their code without setting up a second elder profile.</Text>
+            </TouchableOpacity>
+          )}
 
           {generalError && (
             <Text className="text-red-500 text-center text-sm font-medium mb-3">
@@ -605,7 +620,7 @@ export default function UserOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     autoCapitalize="words"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -628,7 +643,7 @@ export default function UserOnboardingScreen() {
                         onChangeText={onChange}
                         onBlur={onBlur}
                         keyboardType="phone-pad"
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -651,7 +666,7 @@ export default function UserOnboardingScreen() {
                         onChangeText={onChange}
                         onBlur={onBlur}
                         keyboardType="phone-pad"
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -671,9 +686,9 @@ export default function UserOnboardingScreen() {
                       onPress={() =>
                         setValue("gender", g, { shouldValidate: true })
                       }
-                      className={`px-4 py-2.5 rounded-full border-[1px] items-center ${
+                      className={`px-4 py-2.5 rounded-full border items-center ${
                         isSelected
-                          ? "bg-brown dark:bg-[#eb6b31] border-brown dark:border-orangeRed"
+                          ? "bg-brown dark:bg-actionDark border-brown dark:border-orangeRed"
                           : "border-brown/40 dark:border-orangeRed/40 bg-transparent"
                       }`}
                     >
@@ -708,7 +723,7 @@ export default function UserOnboardingScreen() {
                 )}
               </View>
 
-              <Text className="text-xs text-[#8E939C] mb-2 px-1">
+              <Text className="text-xs text-mutedLight dark:text-mutedDark mb-2 px-1">
                 Select your preferred language from the list below:
               </Text>
 
@@ -723,9 +738,9 @@ export default function UserOnboardingScreen() {
                           shouldValidate: true,
                         })
                       }
-                      className={`px-3.5 py-1.5 rounded-full border-[1px] ${
+                      className={`px-3.5 py-1.5 rounded-full border ${
                         isSelected
-                          ? "bg-brown dark:bg-[#eb6b31] border-brown dark:border-orangeRed"
+                          ? "bg-brown dark:bg-actionDark border-brown dark:border-orangeRed"
                           : "border-brown/40 dark:border-orangeRed/40 bg-transparent"
                       }`}
                     >
@@ -753,7 +768,7 @@ export default function UserOnboardingScreen() {
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -778,7 +793,7 @@ export default function UserOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     autoCapitalize="words"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -799,7 +814,7 @@ export default function UserOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     keyboardType="phone-pad"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -822,7 +837,7 @@ export default function UserOnboardingScreen() {
               <TouchableOpacity
                 onPress={handleApplyGpsLocation}
                 disabled={isLocating}
-                className="flex-row items-center justify-between p-4 mb-4 rounded-2xl bg-[#F3E2C8] dark:bg-[#162752] border-[1.5px] border-brown/30 dark:border-orangeRed/40 shadow-sm"
+                className="flex-row items-center justify-between p-4 mb-4 rounded-2xl bg-surfaceLight dark:bg-surfaceDark border shadow-sm border-surfaceBorderLight dark:border-surfaceBorderDark"
               >
                 <View className="flex-row items-center flex-1 mr-2">
                   <View className="w-10 h-10 rounded-full bg-brown/15 dark:bg-orangeRed/20 items-center justify-center mr-3">
@@ -843,7 +858,7 @@ export default function UserOnboardingScreen() {
                           ? "Location Detected via GPS ✓"
                           : "Auto-Fill Address via GPS"}
                     </Text>
-                    <Text className="text-xs text-[#8E939C]">
+                    <Text className="text-xs text-mutedLight dark:text-mutedDark">
                       {isLocating
                         ? "Fetching coordinates and reverse-geocoding..."
                         : locationSuccess
@@ -852,7 +867,7 @@ export default function UserOnboardingScreen() {
                     </Text>
                   </View>
                 </View>
-                <View className="px-3 py-1.5 rounded-full bg-brown dark:bg-[#eb6b31]">
+                <View className="px-3 py-1.5 rounded-full bg-brown dark:bg-actionDark">
                   <Text className="text-xs font-bold text-textDark">
                     {isLocating
                       ? "Detecting..."
@@ -880,7 +895,7 @@ export default function UserOnboardingScreen() {
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -900,7 +915,7 @@ export default function UserOnboardingScreen() {
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -917,7 +932,7 @@ export default function UserOnboardingScreen() {
                         value={value}
                         onChangeText={onChange}
                         onBlur={onBlur}
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -939,7 +954,7 @@ export default function UserOnboardingScreen() {
                         value={value}
                         onChangeText={onChange}
                         onBlur={onBlur}
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -962,7 +977,7 @@ export default function UserOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     keyboardType="numeric"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -981,7 +996,7 @@ export default function UserOnboardingScreen() {
               <Text className="text-sm font-extrabold text-textLight dark:text-textDark mb-1 px-1">
                 Family Role & Elder Account Connection
               </Text>
-              <Text className="text-xs text-[#8E939C] mb-3 px-1">
+              <Text className="text-xs text-mutedLight dark:text-mutedDark mb-3 px-1">
                 Select who is managing this care booking:
               </Text>
 
@@ -989,17 +1004,17 @@ export default function UserOnboardingScreen() {
               <View className="flex-row gap-2 mb-3.5">
                 <TouchableOpacity
                   onPress={() => setValue("isBookingForElder", true)}
-                  className={`flex-1 p-3.5 rounded-2xl border-[1.5px] items-center ${
+                  className={`flex-1 p-3.5 rounded-2xl border items-center ${
                     isBookingForElder
                       ? "bg-brown/20 dark:bg-[#1C3268] border-brown dark:border-orangeRed"
-                      : "bg-[#F3E2C8] dark:bg-[#162752] border-brown/25 dark:border-orangeRed/35"
+                      : "bg-surfaceLight dark:bg-surfaceDark border-brown/25 dark:border-orangeRed/35"
                   }`}
                 >
                   <Text className="text-2xl mb-1">👨‍👩‍👧</Text>
                   <Text className="text-xs font-bold text-center text-textLight dark:text-textDark">
                     Booking for Parent / Elder
                   </Text>
-                  <Text className="text-[10px] text-[#8E939C] text-center mt-0.5">
+                  <Text className="text-[10px] text-mutedLight dark:text-mutedDark text-center mt-0.5">
                     (Family Sponsor)
                   </Text>
                 </TouchableOpacity>
@@ -1016,17 +1031,17 @@ export default function UserOnboardingScreen() {
                       setValue("elderGender", selectedGender);
                     }
                   }}
-                  className={`flex-1 p-3.5 rounded-2xl border-[1.5px] items-center ${
+                  className={`flex-1 p-3.5 rounded-2xl border items-center ${
                     !isBookingForElder
                       ? "bg-brown/20 dark:bg-[#1C3268] border-brown dark:border-orangeRed"
-                      : "bg-[#F3E2C8] dark:bg-[#162752] border-brown/25 dark:border-orangeRed/35"
+                      : "bg-surfaceLight dark:bg-surfaceDark border-brown/25 dark:border-orangeRed/35"
                   }`}
                 >
                   <Text className="text-2xl mb-1">🧓</Text>
                   <Text className="text-xs font-bold text-center text-textLight dark:text-textDark">
                     Booking for Myself
                   </Text>
-                  <Text className="text-[10px] text-[#8E939C] text-center mt-0.5">
+                  <Text className="text-[10px] text-mutedLight dark:text-mutedDark text-center mt-0.5">
                     (Self Elder)
                   </Text>
                 </TouchableOpacity>
@@ -1043,20 +1058,20 @@ export default function UserOnboardingScreen() {
                         handleClearLinkedElder();
                       }
                     }}
-                    className="flex-row items-center justify-between border-[1.5px] px-5 py-4 rounded-2xl bg-[#F3E2C8] dark:bg-[#162752] border-brown/30 dark:border-orangeRed/40 shadow-sm mb-3"
+                    className="flex-row items-center justify-between border px-5 py-4 rounded-2xl bg-surfaceLight dark:bg-surfaceDark shadow-sm mb-3 border-surfaceBorderLight dark:border-surfaceBorderDark"
                   >
                     <View className="flex-1 mr-2">
                       <Text className="text-sm font-bold text-textLight dark:text-textDark">
                         Link Registered Elder Account
                       </Text>
-                      <Text className="text-xs text-[#8E939C] mt-0.5">
+                      <Text className="text-xs text-mutedLight dark:text-mutedDark mt-0.5">
                         {"Does your parent/elder already have an account on CareNest?"}
                       </Text>
                     </View>
                     <View
                       className={`px-3 py-1.5 rounded-full ${
                         linkRegisteredElder
-                          ? "bg-brown dark:bg-[#eb6b31]"
+                          ? "bg-brown dark:bg-actionDark"
                           : "bg-brown/15 dark:bg-orangeRed/15"
                       }`}
                     >
@@ -1073,7 +1088,7 @@ export default function UserOnboardingScreen() {
                   </TouchableOpacity>
 
                   {linkRegisteredElder && (
-                    <View className="p-4 rounded-2xl bg-[#F3E2C8] dark:bg-[#162752] border-[1.5px] border-brown/30 dark:border-orangeRed/40 mb-2">
+                    <View className="p-4 rounded-2xl bg-surfaceLight dark:bg-surfaceDark border mb-2 border-surfaceBorderLight dark:border-surfaceBorderDark">
                       <Text className="text-xs font-bold text-textLight dark:text-textDark mb-1.5 px-0.5">
                         {"Elder's CareNest Registered Email"}
                       </Text>
@@ -1096,14 +1111,14 @@ export default function UserOnboardingScreen() {
                               onBlur={onBlur}
                               keyboardType="email-address"
                               autoCapitalize="none"
-                              className="flex-1 border-[1px] px-4 py-2.5 border-brown dark:border-orangeRed rounded-full text-textLight dark:text-textDark placeholder:text-textLight/60 dark:placeholder:text-textDark/60 bg-bgLight dark:bg-bgDark text-sm"
+                              className="flex-1 rounded-full border border-surfaceBorderLight bg-surfaceLight px-4 py-2.5 text-sm text-textLight placeholder:text-textLight/60 dark:border-surfaceBorderDark dark:bg-surfaceDark dark:text-textDark dark:placeholder:text-textDark/60"
                             />
                           )}
                         />
                         <TouchableOpacity
                           onPress={handleSearchElderByEmail}
                           disabled={isSearchingElder}
-                          className="px-4 py-2.5 rounded-full bg-brown dark:bg-[#eb6b31] justify-center items-center"
+                          className="px-4 py-2.5 rounded-full bg-brown dark:bg-actionDark justify-center items-center"
                         >
                           {isSearchingElder ? (
                             <ActivityIndicator size="small" color="#FDF6E9" />
@@ -1149,11 +1164,11 @@ export default function UserOnboardingScreen() {
                             </View>
                           </View>
 
-                          <Text className="text-xs text-[#8E939C]">
+                          <Text className="text-xs text-mutedLight dark:text-mutedDark">
                             ✉️ {linkedElderProfile.email || "Email verified"}
                           </Text>
                           {linkedElderProfile.phone && (
-                            <Text className="text-xs text-[#8E939C] mt-0.5">
+                            <Text className="text-xs text-mutedLight dark:text-mutedDark mt-0.5">
                               📞 {linkedElderProfile.phone}
                             </Text>
                           )}
@@ -1187,7 +1202,7 @@ export default function UserOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     autoCapitalize="words"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -1210,7 +1225,7 @@ export default function UserOnboardingScreen() {
                         onChangeText={onChange}
                         onBlur={onBlur}
                         keyboardType="numeric"
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -1231,9 +1246,9 @@ export default function UserOnboardingScreen() {
                           onPress={() =>
                             setValue("elderGender", g, { shouldValidate: true })
                           }
-                          className={`flex-1 py-3 items-center rounded-full border-[1px] ${
+                          className={`flex-1 py-3 items-center rounded-full border ${
                             selected
-                              ? "bg-brown dark:bg-[#eb6b31] border-brown dark:border-orangeRed"
+                              ? "bg-brown dark:bg-actionDark border-brown dark:border-orangeRed"
                               : "border-brown/40 dark:border-orangeRed/40 bg-transparent"
                           }`}
                         >
@@ -1265,7 +1280,7 @@ export default function UserOnboardingScreen() {
                         value={value}
                         onChangeText={onChange}
                         onBlur={onBlur}
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -1282,7 +1297,7 @@ export default function UserOnboardingScreen() {
                         value={value}
                         onChangeText={onChange}
                         onBlur={onBlur}
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -1308,7 +1323,7 @@ export default function UserOnboardingScreen() {
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -1323,7 +1338,7 @@ export default function UserOnboardingScreen() {
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -1340,7 +1355,7 @@ export default function UserOnboardingScreen() {
                         value={value}
                         onChangeText={onChange}
                         onBlur={onBlur}
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -1358,7 +1373,7 @@ export default function UserOnboardingScreen() {
                         onChangeText={onChange}
                         onBlur={onBlur}
                         keyboardType="phone-pad"
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -1380,7 +1395,7 @@ export default function UserOnboardingScreen() {
                 render={({ field: { onChange, value } }) => (
                   <TouchableOpacity
                     onPress={() => onChange(!value)}
-                    className="flex-row items-center justify-between border-[1px] px-5 py-3.5 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] rounded-full mb-3"
+                    className="flex-row items-center justify-between border px-5 py-3.5 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] rounded-full mb-3"
                   >
                     <Text className="text-textLight dark:text-textDark font-semibold">
                       Elevator / Lift in Building
@@ -1389,7 +1404,7 @@ export default function UserOnboardingScreen() {
                       className={`font-bold ${
                         value
                           ? "text-brown dark:text-orangeRed"
-                          : "text-[#8E939C]"
+                          : "text-mutedLight dark:text-mutedDark"
                       }`}
                     >
                       {value ? "YES ✓" : "NO"}
@@ -1404,7 +1419,7 @@ export default function UserOnboardingScreen() {
                 render={({ field: { onChange, value } }) => (
                   <TouchableOpacity
                     onPress={() => onChange(!value)}
-                    className="flex-row items-center justify-between border-[1px] px-5 py-3.5 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] rounded-full mb-3"
+                    className="flex-row items-center justify-between border px-5 py-3.5 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] rounded-full mb-3"
                   >
                     <Text className="text-textLight dark:text-textDark font-semibold">
                       CCTV / Security Camera
@@ -1413,7 +1428,7 @@ export default function UserOnboardingScreen() {
                       className={`font-bold ${
                         value
                           ? "text-brown dark:text-orangeRed"
-                          : "text-[#8E939C]"
+                          : "text-mutedLight dark:text-mutedDark"
                       }`}
                     >
                       {value ? "YES ✓" : "NO"}
@@ -1428,7 +1443,7 @@ export default function UserOnboardingScreen() {
                 render={({ field: { onChange, value } }) => (
                   <TouchableOpacity
                     onPress={() => onChange(!value)}
-                    className="flex-row items-center justify-between border-[1px] px-5 py-3.5 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] rounded-full mb-3"
+                    className="flex-row items-center justify-between border px-5 py-3.5 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] rounded-full mb-3"
                   >
                     <Text className="text-textLight dark:text-textDark font-semibold">
                       Friendly Pets in Home
@@ -1437,7 +1452,7 @@ export default function UserOnboardingScreen() {
                       className={`font-bold ${
                         value
                           ? "text-brown dark:text-orangeRed"
-                          : "text-[#8E939C]"
+                          : "text-mutedLight dark:text-mutedDark"
                       }`}
                     >
                       {value ? "YES ✓" : "NO"}
@@ -1460,7 +1475,7 @@ export default function UserOnboardingScreen() {
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -1471,9 +1486,9 @@ export default function UserOnboardingScreen() {
           {currentStep < TOTAL_STEPS ? (
             <TouchableOpacity
               onPress={nextStep}
-              className="w-3/4 bg-brown self-center dark:bg-[#eb6b31] py-4 rounded-full justify-center items-center mt-4 mb-4"
+              className="w-2/3 bg-brown self-center dark:bg-actionDark border border-surfaceBorderLight dark:border-surfaceBorderDark py-4 rounded-full justify-center items-center mt-4 mb-4"
             >
-              <Text className="text-lg font-bold text-textDark">
+              <Text className="text-lg font-bold text-white">
                 Continue to Step {currentStep + 1}
               </Text>
             </TouchableOpacity>
@@ -1481,12 +1496,12 @@ export default function UserOnboardingScreen() {
             <TouchableOpacity
               onPress={() => handleSubmit(completeOnboarding as any)()}
               disabled={isSubmitting}
-              className="w-3/4 bg-brown self-center dark:bg-[#eb6b31] py-4 rounded-full justify-center items-center mt-4 mb-4"
+              className="w-2/3 bg-brown self-center dark:bg-actionDark border border-surfaceBorderLight dark:border-surfaceBorderDark py-4 rounded-full justify-center items-center mt-4 mb-4"
             >
               {isSubmitting ? (
                 <ActivityIndicator color="#FDF6E9" />
               ) : (
-                <Text className="text-lg font-bold text-textDark">
+                <Text className="text-lg font-bold text-white">
                   Complete Setup
                 </Text>
               )}
@@ -1497,7 +1512,7 @@ export default function UserOnboardingScreen() {
           <View className="flex-row justify-center items-center gap-6 mt-2">
             {currentStep > 1 && (
               <TouchableOpacity onPress={prevStep}>
-                <Text className="text-sm text-[#8E939C] underline">
+                <Text className="text-sm text-mutedLight dark:text-mutedDark underline">
                   Back to Previous Step
                 </Text>
               </TouchableOpacity>

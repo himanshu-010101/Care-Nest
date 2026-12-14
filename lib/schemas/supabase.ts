@@ -13,7 +13,7 @@ export type BookingStatus =
   "requested" | "accepted" | "rejected" | "ongoing" | "completed" | "cancelled";
 export type PaymentStatus = "pending" | "paid" | "refunded";
 export type TaskStatus = "pending" | "done" | "skipped";
-export type MemberRole = "owner" | "family" | "elder" | "caretaker";
+export type MemberRole = "owner" | "family" | "friend" | "elder" | "caretaker";
 export type LiveStatus =
   "requested" | "approved" | "live" | "ended" | "declined";
 
@@ -49,6 +49,13 @@ export type Service = {
   name: string;
   icon?: string | null;
   description?: string | null;
+  category_id?: string | null;
+  base_hourly_rate?: number | null;
+  estimated_minutes?: number | null;
+  tags?: string[];
+  add_ons?: string[];
+  rating_avg?: number;
+  rating_count?: number;
 };
 
 export type CaretakerProfile = {
@@ -84,6 +91,7 @@ export type CaretakerProfile = {
 export type CaretakerService = {
   caretaker_id: string;
   service_id: number;
+  hourly_rate?: number | null;
 };
 
 export type CaretakerAvailability = {
@@ -175,6 +183,7 @@ export type Booking = {
   service_address?: string | null;
   service_latitude?: number | null;
   service_longitude?: number | null;
+  service_timezone?: string;
   start_time: string;
   end_time: string;
   hours?: number;
@@ -185,6 +194,17 @@ export type Booking = {
   special_instructions?: string | null;
   checked_in_at?: string | null;
   checked_out_at?: string | null;
+  allowed_radius_m?: number;
+  actual_start_at?: string | null;
+  actual_end_at?: string | null;
+  actual_duration_seconds?: number | null;
+  booked_amount?: number | null;
+  approved_end_at?: string;
+  delay_multiplier?: number;
+  first_hour_fee?: number | null;
+  additional_duration_fee?: number | null;
+  delay_fee?: number | null;
+  delay_minutes?: number | null;
   cancel_reason?: string | null;
   created_at?: string;
 };
@@ -292,6 +312,10 @@ export type Database = {
         Args: { p_latitude: number; p_longitude: number; p_search?: string | null };
         Returns: Record<string, unknown>[];
       };
+      search_service_providers: {
+        Args: { p_latitude: number; p_longitude: number };
+        Returns: Record<string, unknown>[];
+      };
       get_caretaker_profile: {
         Args: { p_caretaker_id: string };
         Returns: Record<string, unknown>[];
@@ -300,6 +324,10 @@ export type Database = {
         Args: { p_caretaker_id: string };
         Returns: Record<string, unknown>[];
       };
+      submit_booking_review: {
+        Args: { p_booking_id: string; p_rating: number; p_comment?: string | null };
+        Returns: string;
+      };
       get_care_requests_for_caretaker: {
         Args: { p_caretaker_id: string };
         Returns: Record<string, unknown>[];
@@ -307,6 +335,138 @@ export type Database = {
       get_user_bookings: {
         Args: { p_family_id: string };
         Returns: Record<string, unknown>[];
+      };
+      check_in_for_booking: {
+        Args: { p_booking_id: string; p_latitude: number; p_longitude: number; p_accuracy: number };
+        Returns: string;
+      };
+      get_booking_arrival: {
+        Args: { p_booking_id: string };
+        Returns: { checked_in_at: string | null; phone: string | null }[];
+      };
+      start_booking_service: {
+        Args: { p_booking_id: string; p_latitude: number; p_longitude: number; p_accuracy: number };
+        Returns: string;
+      };
+      stop_booking_service: {
+        Args: { p_booking_id: string };
+        Returns: { actual_end_at: string; actual_duration_seconds: number; approved_end_at: string; first_hour_fee: number; additional_duration_fee: number; delay_minutes: number; delay_fee: number; final_amount: number };
+      };
+      request_booking_extension: {
+        Args: { p_booking_id: string; p_minutes: number };
+        Returns: string;
+      };
+      respond_booking_extension: {
+        Args: { p_request_id: string; p_accept: boolean };
+        Returns: void;
+      };
+      get_booking_extension_requests: {
+        Args: { p_booking_id: string };
+        Returns: { id: string; duration_minutes: number; status: "pending" | "accepted" | "declined" | "expired"; requested_at: string; expires_at: string; responded_at: string | null }[];
+      };
+      request_care_family_live: {
+        Args: { p_group_id: string; p_host_id: string };
+        Returns: string;
+      };
+      respond_care_family_live: {
+        Args: { p_request_id: string; p_accept: boolean };
+        Returns: void;
+      };
+      end_care_family_live: {
+        Args: { p_request_id: string };
+        Returns: void;
+      };
+      get_care_family_live_requests: {
+        Args: { p_group_id: string };
+        Returns: { id: string; group_id: string; requested_by: string; requester_name: string; host_id: string; host_name: string; status: "pending" | "declined" | "expired" | "live" | "ended"; requested_at: string; expires_at: string; started_at: string | null; ended_at: string | null; duration_seconds: number | null }[];
+      };
+      send_care_family_live_signal: {
+        Args: { p_request_id: string; p_recipient_id: string; p_kind: "join" | "offer" | "answer" | "candidate"; p_payload: Record<string, unknown> };
+        Returns: number;
+      };
+      get_care_family_live_signals: {
+        Args: { p_request_id: string; p_after_id: number };
+        Returns: { id: number; sender_id: string; recipient_id: string; kind: "join" | "offer" | "answer" | "candidate"; payload: Record<string, unknown> }[];
+      };
+      get_my_care_circles: {
+        Args: Record<string, never>;
+        Returns: Record<string, unknown>[];
+      };
+      get_my_care_family_group_chats: {
+        Args: Record<string, never>;
+        Returns: Record<string, unknown>[];
+      };
+      get_care_family_group_messages: {
+        Args: { p_group_id: string };
+        Returns: { id: string; sender_id: string | null; sender_name: string; body: string; created_at: string; kind: "message" | "system"; visible_to: string[] | null; private_to_names: string[] | null; event_data: Record<string, unknown> | null; file_url: string | null; file_name: string | null; file_type: string | null; file_size: number | null }[];
+      };
+      send_care_family_group_attachment_message: {
+        Args: { p_group_id: string; p_body: string; p_file_url: string; p_file_name: string; p_mentioned_user_ids: string[] };
+        Returns: string;
+      };
+      send_care_family_group_message: {
+        Args: { p_group_id: string; p_body: string; p_mentioned_user_ids: string[] };
+        Returns: string;
+      };
+      add_friend_to_care_family_group: {
+        Args: { p_group_id: string; p_friend_id: string };
+        Returns: void;
+      };
+      get_care_circle_messages: {
+        Args: { p_carefamily_id: string };
+        Returns: { id: string; sender_id: string; sender_name: string; body: string; created_at: string }[];
+      };
+      send_care_circle_message: {
+        Args: { p_carefamily_id: string; p_body: string };
+        Returns: string;
+      };
+      get_friend_messages: {
+        Args: { p_friend_id: string };
+        Returns: { id: string; sender_id: string; sender_name: string; body: string; created_at: string; file_url: string | null; file_name: string | null; file_type: string | null; file_size: number | null }[];
+      };
+      send_friend_attachment_message: {
+        Args: { p_friend_id: string; p_body: string; p_file_url: string; p_file_name: string };
+        Returns: string;
+      };
+      send_friend_message: {
+        Args: { p_friend_id: string; p_body: string };
+        Returns: string;
+      };
+      join_private_care_circle: {
+        Args: { p_code: string; p_role: "family" | "friend" };
+        Returns: string;
+      };
+      send_friend_request: {
+        Args: { p_identifier: string; p_carefamily_id?: string | null };
+        Returns: string;
+      };
+      invite_friend_to_care_circle: {
+        Args: { p_friend_id: string; p_carefamily_id: string };
+        Returns: string;
+      };
+      respond_friend_request: {
+        Args: { p_request_id: string; p_accept: boolean };
+        Returns: void;
+      };
+      cancel_friend_request: {
+        Args: { p_request_id: string };
+        Returns: void;
+      };
+      get_friend_dashboard: {
+        Args: Record<string, never>;
+        Returns: {
+          incoming: Record<string, unknown>[];
+          outgoing: Record<string, unknown>[];
+          friends: { id: string; chat_type: "friend_chat"; name: string; avatar_url: string | null; last_message: string | null; last_message_at: string | null }[];
+        };
+      };
+      get_my_friend_invite_code: {
+        Args: Record<string, never>;
+        Returns: string;
+      };
+      send_friend_request_by_code: {
+        Args: { p_code: string };
+        Returns: string;
       };
       find_profile_by_email: {
         Args: { p_email?: string; search_email?: string };

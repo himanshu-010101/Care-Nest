@@ -1,15 +1,25 @@
+import { GradientBackdrop } from "@/components/GradientBackdrop";
+import { ServiceIcon } from "@/components/ServiceIcon";
+import { ServiceSelectCard } from "@/components/ServiceSelectCard";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import { useGpsLocation } from "@/hooks/useGpsLocation";
+import { ServiceRadiusPicker } from "@/components/ServiceRadiusPicker";
 import { useSupabase } from "@/hooks/useSupabase";
+import { useTabSwipe } from "@/hooks/useTabSwipe";
+import type { CareCircle } from "@/lib/careCircles";
+import { calculateServiceBill } from "@/lib/serviceLifecycle";
+import { loadOfferedServices, selectedHourlyRate, type OfferedService } from "@/lib/servicePricing";
+import { getCatalogService, matchesProviderSearch, SERVICE_CATALOG, SERVICE_CATEGORIES, type ServiceCategoryId } from "@/lib/serviceCatalog";
 import { useUser } from "@clerk/expo";
-import { SymbolView } from "expo-symbols";
+import { FontAwesomeSymbol as SymbolView } from "@/components/FontAwesomeSymbol";
 import DateTimePicker from "@expo/ui/community/datetime-picker";
-import * as Location from "expo-location";
-import { router as expoRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { router as expoRouter, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -35,30 +45,44 @@ type SearchResult = {
   distanceKm: number;
   city: string;
   services: string[];
+  bio: string | null;
 };
 
-const filters = [
-  "All",
-  "Elderly Care",
-  "Companion",
-  "Special Needs",
-  "Top Rated",
-  "Under ₹400/hr",
-];
+const filters = ["All", ...SERVICE_CATEGORIES.map((category) => category.shortName)];
 export default function UserSearchScreen() {
+  const { q, category, service } = useLocalSearchParams<{ q?: string; category?: ServiceCategoryId; service?: string }>();
+  const tabSwipe = useTabSwipe(
+    [
+      { path: "/(root)/(user)/(tabs)/(main)/home" },
+      { path: "/(root)/(user)/(tabs)/(main)/search" },
+      { path: "/(root)/(user)/(tabs)/(main)/group" },
+      { path: "/(root)/(user)/(tabs)/(main)/bookings" },
+      { path: "/(root)/(user)/(tabs)/userProfile" },
+    ],
+    "/(root)/(user)/(tabs)/(main)/search",
+  );
   const router = expoRouter as any;
   const { user } = useUser();
   const supabase = useSupabase();
   const { fetchAddressFromGps, isLocating } = useGpsLocation();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedFilter, setSelectedFilter] = useState("All");
+  const routeKey = `${q || ""}|${category || ""}|${service || ""}`;
+  const [queryEdit, setQueryEdit] = useState<{ key: string; value: string } | null>(null);
+  const [filterEdit, setFilterEdit] = useState<{ key: string; value: string } | null>(null);
+  const [serviceEdit, setServiceEdit] = useState<{ key: string; value: string | null } | null>(null);
+  const searchQuery = queryEdit?.key === routeKey ? queryEdit.value : (q || "");
+  const selectedFilter = filterEdit?.key === routeKey ? filterEdit.value : SERVICE_CATEGORIES.find((item) => item.id === category)?.shortName || "All";
+  const selectedService = serviceEdit?.key === routeKey ? serviceEdit.value : (service || null);
+  const setSearchQuery = (value: string) => setQueryEdit({ key: routeKey, value });
+  const setSelectedFilter = (value: string) => setFilterEdit({ key: routeKey, value });
+  const setSelectedService = (value: string | null) => setServiceEdit({ key: routeKey, value });
   const [location, setLocation] = useState<Coordinates | null>(null);
   const [locationLabel, setLocationLabel] = useState("");
   const [savedLocation, setSavedLocation] = useState<Coordinates | null>(null);
   const [savedLocationLabel, setSavedLocationLabel] = useState("");
-  const [manualLocation, setManualLocation] = useState("");
-  const [showLocationPicker, setShowLocationPicker] = useState(true);
-  const [isGeocoding, setIsGeocoding] = useState(false);
+  const [circles, setCircles] = useState<CareCircle[]>([]);
+  const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
+  const selectedCircleIdRef = useRef<string | null>(null);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -66,9 +90,15 @@ export default function UserSearchScreen() {
     null,
   );
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [offeredServices, setOfferedServices] = useState<OfferedService[]>([]);
+  const [serviceRatings, setServiceRatings] = useState<Record<string, { average: number; count: number }>>({});
+  const bookingHourlyRate = selectedHourlyRate(offeredServices, selectedServices);
+  const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [showBookingSheet, setShowBookingSheet] = useState(false);
   const [startTime, setStartTime] = useState("10:00");
   const [endTime, setEndTime] = useState("11:00");
+  const [specialInstructions, setSpecialInstructions] = useState("");
+  const [allowedRadiusM, setAllowedRadiusM] = useState<100 | 150 | 200>(150);
   const [timePickerTarget, setTimePickerTarget] = useState<
     "date" | "start" | "end" | null
   >(null);
@@ -76,6 +106,71 @@ export default function UserSearchScreen() {
     () => new Date(Date.now() + 24 * 60 * 60 * 1000),
   );
   const [isBooking, setIsBooking] = useState(false);
+  const selectedCircle = circles.find((circle) => circle.id === selectedCircleId);
+  useEffect(() => {
+    if (!selectedProvider) return;
+    void loadOfferedServices(supabase, selectedProvider.id).then(setOfferedServices).catch(() => setOfferedServices([]));
+  }, [selectedProvider, supabase]);
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    void supabase.from("services").select("name, rating_avg, rating_count").then(({ data }) => {
+      if (!live || !data) return;
+      setServiceRatings(Object.fromEntries(data.map((item) => [item.name, { average: Number(item.rating_avg || 0), count: Number(item.rating_count || 0) }])));
+    });
+    return () => { live = false; };
+  }, [supabase]));
+
+  const selectedCategoryId = SERVICE_CATEGORIES.find((item) => item.shortName === selectedFilter)?.id;
+  const visibleResults = useMemo(() => results.filter((provider) =>
+    matchesProviderSearch(provider, searchQuery, selectedCategoryId) &&
+    (!selectedService || provider.services.includes(selectedService)),
+  ), [results, searchQuery, selectedCategoryId, selectedService]);
+  const visibleServices = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    if (!query && !selectedCategoryId && !selectedService) return [];
+    return SERVICE_CATALOG.filter((item) => {
+      if (selectedCategoryId && item.categoryId !== selectedCategoryId) return false;
+      if (selectedService && item.name !== selectedService) return false;
+      const group = SERVICE_CATEGORIES.find((entry) => entry.id === item.categoryId);
+      return !query || [item.name, item.description, ...item.tags, group?.name, group?.shortName, ...(group?.tags || [])]
+        .some((text) => text?.toLocaleLowerCase().includes(query));
+    });
+  }, [searchQuery, selectedCategoryId, selectedService]);
+
+  useFocusEffect(useCallback(() => {
+    let mounted = true;
+    async function loadCircles() {
+      if (!user?.id) return;
+      const { data, error: circlesError } = await supabase.rpc("get_my_care_circles");
+      if (circlesError || !mounted) return;
+      const loaded = (data || []) as CareCircle[];
+      setCircles(loaded);
+      const preferred = loaded.find((circle) => circle.id === selectedCircleIdRef.current);
+      const first = preferred || loaded.find((circle) =>
+        typeof circle.latitude === "number" && typeof circle.longitude === "number",
+      );
+      if (first) {
+        selectedCircleIdRef.current = first.id;
+        setSelectedCircleId(first.id);
+        setLocation({ latitude: first.latitude!, longitude: first.longitude! });
+        setLocationLabel(first.service_address || first.name);
+      }
+    }
+    void loadCircles();
+    return () => { mounted = false; };
+  }, [supabase, user?.id]));
+
+  const chooseCircle = (circle: CareCircle) => {
+    if (typeof circle.latitude !== "number" || typeof circle.longitude !== "number") {
+      Alert.alert("Home location needed", "This circle needs a saved home location before finding care nearby.");
+      return;
+    }
+    selectedCircleIdRef.current = circle.id;
+    setSelectedCircleId(circle.id);
+    setLocation({ latitude: circle.latitude, longitude: circle.longitude });
+    setLocationLabel(circle.service_address || circle.name);
+    setShowLocationPicker(false);
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -102,7 +197,7 @@ export default function UserSearchScreen() {
           : null;
       setSavedLocation(coords);
       setSavedLocationLabel(label);
-      if (coords) setLocationLabel(label || "Saved profile location");
+      if (coords) setLocationLabel((current) => current || label || "Saved profile location");
     }
     loadSavedLocation().catch((loadError) =>
       console.warn("Could not load saved location", loadError),
@@ -114,6 +209,8 @@ export default function UserSearchScreen() {
 
   const chooseSavedLocation = () => {
     if (!savedLocation) return;
+    selectedCircleIdRef.current = null;
+    setSelectedCircleId(null);
     setLocation(savedLocation);
     setLocationLabel(savedLocationLabel || "Saved profile location");
     setShowLocationPicker(false);
@@ -122,6 +219,8 @@ export default function UserSearchScreen() {
   const chooseCurrentLocation = useCallback(async () => {
     const address = await fetchAddressFromGps();
     if (!address?.coords) return;
+    selectedCircleIdRef.current = null;
+    setSelectedCircleId(null);
     setLocation(address.coords);
     setLocationLabel(
       address.formattedAddress ||
@@ -131,55 +230,25 @@ export default function UserSearchScreen() {
     setShowLocationPicker(false);
   }, [fetchAddressFromGps]);
 
-  const chooseManualLocation = async () => {
-    const query = manualLocation.trim();
-    if (!query) {
-      Alert.alert(
-        "Enter a location",
-        "Type a city, neighbourhood, or full address to search nearby providers.",
-      );
+  const handleBookCare = (provider: SearchResult) => {
+    if (!selectedCircleId) {
+      Alert.alert("Choose a care circle", "Select the elder's care circle location before booking a visit.");
+      setShowLocationPicker(true);
       return;
     }
-    setIsGeocoding(true);
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") {
-        Alert.alert(
-          "Location permission needed",
-          "Allow location access to turn the typed address into map coordinates.",
-        );
-        return;
-      }
-      const matches = await Location.geocodeAsync(query);
-      const match = matches[0];
-      if (!match) {
-        Alert.alert(
-          "Location not found",
-          "Try a nearby city or a more complete address.",
-        );
-        return;
-      }
-      setLocation({ latitude: match.latitude, longitude: match.longitude });
-      setLocationLabel(query);
-      setShowLocationPicker(false);
-    } catch (geocodeError: any) {
-      Alert.alert(
-        "Could not find location",
-        geocodeError?.message || "Please try again.",
-      );
-    } finally {
-      setIsGeocoding(false);
-    }
-  };
-
-  const handleBookCare = (provider: SearchResult) => {
     setSelectedProvider(provider);
-    setSelectedServices(provider.services.length ? [provider.services[0]] : []);
+    setSelectedServices(selectedService && provider.services.includes(selectedService) ? [selectedService] : provider.services.length ? [provider.services[0]] : []);
+    setSelectedAddOns([]);
+    setSpecialInstructions("");
     setShowBookingSheet(true);
   };
 
   const submitBooking = async () => {
-    if (!user?.id || !location || !selectedProvider) return;
+    if (!user?.id || !selectedProvider || !selectedCircle) return;
+    if (!selectedCircle.elder_id || typeof selectedCircle.latitude !== "number" || typeof selectedCircle.longitude !== "number") {
+      Alert.alert("Elder location needed", "This circle needs an elder profile and saved home location.");
+      return;
+    }
     const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
     if (!timePattern.test(startTime) || !timePattern.test(endTime)) {
       Alert.alert(
@@ -219,20 +288,35 @@ export default function UserSearchScreen() {
     const selectedServiceIds = (serviceRecords || []).map(
       (service) => service.id,
     );
+    if (selectedServiceIds.length !== selectedServices.length) {
+      setIsBooking(false);
+      Alert.alert("Service unavailable", "A selected service is missing from the catalog. Please try again later.");
+      return;
+    }
+    if (bookingHourlyRate <= 0 || selectedServices.some((name) => !offeredServices.some((item) => item.name === name))) {
+      setIsBooking(false);
+      Alert.alert("Price unavailable", "This provider has not configured a price for every selected service.");
+      return;
+    }
     const { data: booking, error: bookingError } = await supabase
       .from("bookings")
       .insert({
         family_id: user.id,
         caretaker_id: selectedProvider.id,
+        carefamily_id: selectedCircle.id,
+        elder_id: selectedCircle.elder_id,
         service_id: selectedServiceIds[0] || null,
-        service_address: locationLabel || null,
-        service_latitude: location.latitude,
-        service_longitude: location.longitude,
+        service_address: selectedCircle.service_address,
+        service_latitude: selectedCircle.latitude,
+        service_longitude: selectedCircle.longitude,
+        allowed_radius_m: allowedRadiusM,
+        service_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata",
         start_time: start.toISOString(),
         end_time: end.toISOString(),
         hours: durationHours,
-        total_amount: durationHours * selectedProvider.rate,
-        hourly_rate: selectedProvider.rate,
+        total_amount: calculateServiceBill(bookingHourlyRate, durationHours * 3600, 0).total,
+        hourly_rate: bookingHourlyRate,
+        special_instructions: [specialInstructions.trim(), selectedAddOns.length ? `Requested add-ons: ${selectedAddOns.join(", ")}` : ""].filter(Boolean).join("\n") || null,
         status: "requested",
       })
       .select("id")
@@ -273,49 +357,17 @@ export default function UserSearchScreen() {
     setError(null);
     try {
       const { data: caretakers, error: caretakerError } = await supabase.rpc(
-        "search_caretakers",
+        "search_service_providers",
         {
           p_latitude: location.latitude,
           p_longitude: location.longitude,
-          p_search: searchQuery.trim() || null,
         },
       );
       if (caretakerError) throw caretakerError;
-      const query = searchQuery.trim().toLowerCase();
       const nextResults = (caretakers || [])
         .flatMap((caretaker: any) => {
-          if (!caretaker.is_online) return [];
           const distanceKm = Number(caretaker.distance_km || 0);
           const serviceNames = caretaker.service_names || [];
-          const searchable = [
-            caretaker.name,
-            caretaker.city,
-            caretaker.skills?.join(" "),
-            serviceNames.join(" "),
-          ]
-            .join(" ")
-            .toLowerCase();
-          if (query && !searchable.includes(query)) return [];
-          if (
-            selectedFilter === "Top Rated" &&
-            Number(caretaker.rating_avg || 0) < 4.5
-          )
-            return [];
-          if (
-            selectedFilter === "Under ₹400/hr" &&
-            Number(caretaker.hourly_rate || 0) >= 400
-          )
-            return [];
-          if (
-            selectedFilter !== "All" &&
-            !["Top Rated", "Under ₹400/hr"].includes(selectedFilter)
-          ) {
-            const filterText =
-              selectedFilter === "Elderly Care"
-                ? "elder"
-                : selectedFilter.toLowerCase();
-            if (!searchable.includes(filterText)) return [];
-          }
           return [
             {
               id: caretaker.id,
@@ -334,6 +386,7 @@ export default function UserSearchScreen() {
               distanceKm,
               city: caretaker.city || "",
               services: serviceNames,
+              bio: caretaker.bio || null,
             },
           ];
         })
@@ -346,7 +399,7 @@ export default function UserSearchScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [location, searchQuery, selectedFilter, supabase]);
+  }, [location, supabase]);
 
   useEffect(() => {
     const refresh = setTimeout(() => {
@@ -360,22 +413,27 @@ export default function UserSearchScreen() {
   );
 
   return (
-    <SafeAreaView edges={["top"]} className="flex-1 bg-bgLight dark:bg-bgDark">
+    <SafeAreaView
+      edges={["top"]}
+      className="flex-1 bg-transparent"
+      {...tabSwipe.panHandlers}
+    >
+      <GradientBackdrop />
       <View className="px-5 pt-3 pb-2">
         <View className="flex-row items-center justify-between mb-3">
-          <Text className="text-2xl font-bold text-textLight dark:text-textDark">
-            Find Care Providers
+          <Text className="text-2xl font-bold text-white">
+            Find Services & Providers
           </Text>
           <TouchableOpacity
             onPress={() => setShowLocationPicker(true)}
             className="p-2"
           >
-            <SymbolView name="location.fill" size={19} tintColor="#A24B2A" />
+            <SymbolView name="location.fill" size={19} tintColor="#FFFFFF" />
           </TouchableOpacity>
         </View>
         <TouchableOpacity
           onPress={() => setShowLocationPicker(true)}
-          className="flex-row items-center bg-brown/10 dark:bg-orangeRed/15 rounded-xl px-3 py-2 mb-3"
+          className="flex-row items-center bg-surfaceLight dark:bg-surfaceDark border border-surfaceBorderLight dark:border-surfaceBorderDark rounded-xl px-3 py-2 mb-3"
         >
           <SymbolView name="mappin.and.ellipse" size={16} tintColor="#A24B2A" />
           <Text
@@ -388,10 +446,10 @@ export default function UserSearchScreen() {
             Change
           </Text>
         </TouchableOpacity>
-        <View className="flex-row items-center bg-[#F3E2C8] dark:bg-[#162752] border-[1.5px] border-brown/30 dark:border-orangeRed/40 rounded-2xl px-4 py-3 mb-3 shadow-sm">
-          <SymbolView name="magnifyingglass" size={18} tintColor="#8E939C" />
+        <View className="h-10 flex-row items-center bg-surfaceLight dark:bg-surfaceDark border rounded-2xl px-3 mb-3 shadow-sm border-surfaceBorderLight dark:border-surfaceBorderDark">
+          <FontAwesome5 name="search" size={15} color="#8E939C" />
           <TextInput
-            placeholder="Search service or provider..."
+            placeholder="Search services, categories, providers..."
             placeholderTextColor="#8E939C"
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -407,6 +465,39 @@ export default function UserSearchScreen() {
             </TouchableOpacity>
           )}
         </View>
+        <View className="mb-3 rounded-2xl border border-brown/20 bg-brown/5 p-4 dark:border-orangeRed/30 dark:bg-orangeRed/10">
+            <Text className="text-sm font-semibold text-textLight dark:text-textDark">
+              Choose a location to find nearby providers
+            </Text>
+            <Text className="mt-1 text-xs text-mutedLight dark:text-mutedDark">
+              Search near an elder’s care circle home, your saved location, or your current location.
+            </Text>
+            <View className="mt-3 flex-row gap-2">
+              {savedLocation && (
+                <TouchableOpacity
+                  onPress={chooseSavedLocation}
+                  className="flex-1 items-center rounded-xl bg-brown px-3 py-2.5 dark:bg-orangeRed"
+                >
+                  <Text className="text-xs font-bold text-white">
+                    Use saved location
+                  </Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={chooseCurrentLocation}
+                disabled={isLocating}
+                className="flex-1 items-center rounded-xl border border-brown/30 px-3 py-2.5 dark:border-orangeRed/40"
+              >
+                {isLocating ? (
+                  <ActivityIndicator color="#A24B2A" />
+                ) : (
+                  <Text className="text-xs font-bold text-brown dark:text-orangeRed">
+                    Use current location
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
+        </View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -417,11 +508,11 @@ export default function UserSearchScreen() {
             return (
               <TouchableOpacity
                 key={filter}
-                onPress={() => setSelectedFilter(filter)}
-                className={`py-2 px-3.5 rounded-full mr-2 border ${selected ? "bg-brown dark:bg-[#eb6b31] border-brown dark:border-[#eb6b31]" : "bg-white dark:bg-[#0A1634] border-[#8E939C]/30"}`}
+                onPress={() => { setSelectedFilter(filter); setSelectedService(null); }}
+                className={`py-2 px-3.5 rounded-full mr-2 border ${selected ? "bg-brown dark:bg-actionDark border-brown dark:border-[#eb6b31]" : "bg-surfaceLight dark:bg-surfaceDark border-[#8E939C]/30"}`}
               >
                 <Text
-                  className={`text-xs font-semibold ${selected ? "text-[#FDF6E9]" : "text-textLight dark:text-textDark"}`}
+                  className={`text-xs font-semibold ${selected ? "text-white" : "text-textLight dark:text-textDark"}`}
                 >
                   {filter}
                 </Text>
@@ -431,40 +522,63 @@ export default function UserSearchScreen() {
         </ScrollView>
       </View>
 
+      {visibleServices.length > 0 && (
+        <View className="px-5 pb-3">
+          <Text className="mb-2 text-xs font-bold uppercase tracking-wider text-mutedLight dark:text-mutedDark">Services</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="max-h-28">
+            {visibleServices.map((item) => (
+              <TouchableOpacity key={item.name} onPress={() => { setSelectedFilter(SERVICE_CATEGORIES.find((group) => group.id === item.categoryId)?.shortName || "All"); setSelectedService(item.name); }} className={`mr-2 w-64 flex-row items-center rounded-2xl border border-surfaceBorderLight p-3 dark:border-surfaceBorderDark ${selectedService === item.name ? "bg-brown/20 dark:bg-actionDark/25" : "bg-surfaceLight dark:bg-surfaceDark"}`}>
+                <View className="h-11 w-11 items-center justify-center rounded-xl border border-surfaceBorderLight bg-brown/10 dark:border-surfaceBorderDark dark:bg-orangeRed/20"><ServiceIcon name={item.icon} size={18} /></View>
+                <View className="mx-3 w-px self-stretch bg-white/50" />
+                <View className="flex-1">
+                <Text numberOfLines={2} className="text-sm font-bold text-textLight dark:text-textDark">{item.name}</Text>
+                <Text className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-400">{serviceRatings[item.name]?.count ? `★ ${serviceRatings[item.name].average.toFixed(1)} (${serviceRatings[item.name].count} reviews)` : "No reviews yet"}</Text>
+                <Text className="mt-1 text-xs text-mutedLight dark:text-mutedDark">~{item.estimatedMinutes} min · From ₹{item.baseHourlyRate}/hr</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+          {selectedService && <TouchableOpacity onPress={() => setSelectedService(null)} className="self-start pt-2"><Text className="text-xs font-semibold text-brown dark:text-orangeRed">Clear service: {selectedService} ×</Text></TouchableOpacity>}
+        </View>
+      )}
+
       {isLoading ? (
-        <View className="flex-1 items-center justify-center">
+        <View className="mx-5 flex-1 items-center justify-center rounded-2xl border border-surfaceBorderLight bg-surfaceLight dark:border-surfaceBorderDark dark:bg-surfaceDark">
           <ActivityIndicator color="#A24B2A" />
-          <Text className="mt-3 text-sm text-[#8E939C]">
+          <Text className="mt-3 text-sm text-mutedLight dark:text-mutedDark">
             Finding nearby providers...
           </Text>
         </View>
       ) : error ? (
-        <View className="px-5 pt-6">
+        <View className="mx-5 mt-6 rounded-2xl border border-surfaceBorderLight bg-surfaceLight p-5 dark:border-surfaceBorderDark dark:bg-surfaceDark">
           <Text className="text-center text-sm text-red-500">{error}</Text>
         </View>
       ) : !location ? (
-        <View className="px-5 pt-8">
-          <Text className="text-center text-sm text-[#8E939C]">
+        <View className="mx-5 mt-6 rounded-2xl border border-surfaceBorderLight bg-surfaceLight p-5 dark:border-surfaceBorderDark dark:bg-surfaceDark">
+          <Text className="text-center text-sm text-mutedLight dark:text-mutedDark">
             Choose a location to see available CareFamily providers nearby.
           </Text>
         </View>
       ) : (
         <FlatList
-          data={results}
+          style={{ flex: 1 }}
+          data={visibleResults}
           keyExtractor={(item) => item.id}
-          contentContainerClassName="px-5 pt-2 pb-12"
+          contentContainerClassName="px-5 pt-2 pb-24"
+          contentContainerStyle={Platform.OS === "android" ? { paddingBottom: 128 } : undefined}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <Text className="text-center text-sm text-[#8E939C] mt-8">
-              No providers are available within their service area for this
-              location.
+            <Text className="mt-8 rounded-2xl border border-surfaceBorderLight bg-surfaceLight p-5 text-center text-sm text-textLight dark:border-surfaceBorderDark dark:bg-surfaceDark dark:text-textDark">
+              {searchQuery.trim() || selectedService || selectedCategoryId
+                ? "No nearby providers match this search. Try another service, category or location."
+                : "No providers are available within their service area for this location."}
             </Text>
           }
           renderItem={({ item }) => (
             <TouchableOpacity
               activeOpacity={0.92}
-              onPress={() => router.push(`/provider/${item.id}`)}
-              className="bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl p-4 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-3 shadow-md"
+              onPress={() => router.push({ pathname: "/(root)/(user)/provider/[id]", params: { id: item.id, circleId: selectedCircleId || "", ...(selectedService ? { service: selectedService } : {}) } })}
+              className="bg-surfaceLight dark:bg-surfaceDark rounded-2xl p-4 border mb-3 shadow-md border-surfaceBorderLight dark:border-surfaceBorderDark"
             >
               <View className="flex-row justify-between items-start mb-1.5">
                 <View className="flex-1 mr-2">
@@ -480,22 +594,32 @@ export default function UserSearchScreen() {
                       />
                     )}
                   </View>
-                  <Text className="text-xs text-[#8E939C] mt-0.5">
+                  <Text className="text-xs text-mutedLight dark:text-mutedDark mt-0.5">
                     {item.specialty} · {item.experience}
                   </Text>
-                  <Text className="text-xs text-[#8E939C] mt-1">
+                  <Text className="text-xs text-mutedLight dark:text-mutedDark mt-1">
                     {item.distanceKm < 1
                       ? "Less than 1 km away"
                       : `${item.distanceKm.toFixed(1)} km away`}
                     {item.city ? ` · ${item.city}` : ""}
                   </Text>
                 </View>
-                <View className="items-end">
+                <View className="items-end ml-2">
+                  <View className="flex-row items-center bg-amber-100/90 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-700/50 px-2 py-0.5 rounded-md">
+                    <Text className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                      ★ {item.rating ? item.rating.toFixed(1) : "New"}
+                    </Text>
+                    {item.reviews > 0 && (
+                      <Text className="text-[10px] text-mutedLight dark:text-mutedDark ml-1">
+                        ({item.reviews})
+                      </Text>
+                    )}
+                  </View>
                   <Text className="font-bold text-base text-brown dark:text-orangeRed">
                     ₹{item.rate}/hr
                   </Text>
                   <Text
-                    className={`text-[11px] font-medium ${item.isOnline ? "text-green-600 dark:text-green-400" : "text-[#8E939C]"}`}
+                    className={`text-[11px] font-medium ${item.isOnline ? "text-green-600 dark:text-green-400" : "text-mutedLight dark:text-mutedDark"}`}
                   >
                     {item.isOnline ? "Available now" : "Available on request"}
                   </Text>
@@ -509,7 +633,7 @@ export default function UserSearchScreen() {
                   <Text className="text-xs font-bold text-textLight dark:text-textDark">
                     {item.rating ? item.rating.toFixed(1) : "New"}
                   </Text>
-                  <Text className="text-xs text-[#8E939C] ml-1">
+                  <Text className="text-xs text-mutedLight dark:text-mutedDark ml-1">
                     ({item.reviews} reviews)
                   </Text>
                 </View>
@@ -518,8 +642,8 @@ export default function UserSearchScreen() {
                     onPress={() => handleBookCare(item)}
                     className="bg-brown dark:bg-orangeRed py-1.5 px-3 rounded-full"
                   >
-                    <Text className="text-xs font-bold text-[#FDF6E9]">
-                      Book Care
+                    <Text className="text-xs font-bold text-white">
+                      Book Service
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -535,19 +659,21 @@ export default function UserSearchScreen() {
         animationType="slide"
         onRequestClose={() => setShowBookingSheet(false)}
       >
-        <View className="flex-1 justify-end bg-black/40">
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} className="flex-1 justify-end bg-black/40">
           <Pressable
             className="absolute inset-0"
             onPress={() => setShowBookingSheet(false)}
           />
-          <View className="bg-bgLight dark:bg-bgDark rounded-t-3xl px-5 pt-6 pb-8">
+          <ScrollView className="max-h-[90%] bg-surfaceLight dark:bg-surfaceDark rounded-t-3xl border border-surfaceBorderLight dark:border-surfaceBorderDark" contentContainerClassName="px-5 pt-6 pb-8" keyboardShouldPersistTaps="handled">
             <Text className="text-xl font-bold text-textLight dark:text-textDark">
-              Plan your care visit
+              Plan your service visit
             </Text>
-            <Text className="mt-1 text-sm text-[#8E939C]">
+            <Text className="mt-1 text-sm text-mutedLight dark:text-mutedDark">
               {selectedProvider?.name}
             </Text>
-            <Text className="mt-5 mb-2 text-xs font-semibold text-[#8E939C]">
+            <Text className="mt-4 text-sm font-semibold text-textLight dark:text-textDark">Care for {selectedCircle?.elder_name || "your loved one"}</Text>
+            <Text className="mt-1 text-xs text-mutedLight dark:text-mutedDark">{selectedCircle?.name} · {selectedCircle?.service_address}</Text>
+            <Text className="mt-5 mb-2 text-xs font-semibold text-mutedLight dark:text-mutedDark">
               Visit date
             </Text>
             <TouchableOpacity
@@ -561,35 +687,62 @@ export default function UserSearchScreen() {
             </TouchableOpacity>
             {selectedProvider?.services.length ? (
               <>
-                <Text className="mt-5 mb-2 text-xs font-semibold text-[#8E939C]">
+                <Text className="mt-5 mb-2 text-xs font-semibold text-mutedLight dark:text-mutedDark">
                   Select a service
                 </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View>
                   {selectedProvider.services.map((service) => (
-                    <TouchableOpacity
+                    <ServiceSelectCard
                       key={service}
-                      onPress={() =>
-                        setSelectedServices((current) =>
-                          current.includes(service)
-                            ? current.filter((item) => item !== service)
-                            : [...current, service],
-                        )
-                      }
-                      className={`mr-2 rounded-full border px-3 py-2 ${selectedServices.includes(service) ? "bg-brown border-brown" : "border-brown/30"}`}
-                    >
-                      <Text
-                        className={`text-xs font-semibold ${selectedServices.includes(service) ? "text-[#FDF6E9]" : "text-textLight dark:text-textDark"}`}
-                      >
-                        {service}
-                      </Text>
-                    </TouchableOpacity>
+                      name={service}
+                      rate={offeredServices.find((item) => item.name === service)?.hourly_rate}
+                      ratingAvg={offeredServices.find((item) => item.name === service)?.rating_avg}
+                      ratingCount={offeredServices.find((item) => item.name === service)?.rating_count}
+                      selected={selectedServices.includes(service)}
+                      onPress={() => {
+                        setSelectedAddOns([]);
+                        setSelectedServices([service]);
+                      }}
+                    />
                   ))}
-                </ScrollView>
+                </View>
+                {selectedServices.map((serviceName) => {
+                  const item = getCatalogService(serviceName);
+                  return item ? (
+                    <View key={serviceName} className="mt-3">
+                      <Text className="text-xs text-mutedLight dark:text-mutedDark">{serviceName} · ~{item.estimatedMinutes} min · Catalog from ₹{item.baseHourlyRate}/hr</Text>
+                      {item.addOns?.map((addOn) => {
+                        const key = `${serviceName}: ${addOn}`;
+                        return <TouchableOpacity key={key} onPress={() => setSelectedAddOns((current) => current.includes(key) ? current.filter((value) => value !== key) : [...current, key])} className="flex-row items-center py-2">
+                          <Text className="mr-2 text-brown dark:text-orangeRed">{selectedAddOns.includes(key) ? "☑" : "☐"}</Text>
+                          <Text className="text-sm text-textLight dark:text-textDark">{addOn}</Text>
+                        </TouchableOpacity>;
+                      })}
+                    </View>
+                  ) : null;
+                })}
+                {selectedAddOns.length > 0 && <Text className="mt-1 text-xs text-mutedLight dark:text-mutedDark">Ask the provider to confirm add-on availability and price.</Text>}
               </>
             ) : null}
+            <Text className="mt-5 mb-2 text-xs font-semibold text-mutedLight dark:text-mutedDark">
+              Instructions for the provider (optional)
+            </Text>
+            <TextInput
+              value={specialInstructions}
+              onChangeText={setSpecialInstructions}
+              placeholder="Share routines, mobility needs, or anything important to know"
+              placeholderTextColor="#8E939C"
+              multiline
+              maxLength={500}
+              textAlignVertical="top"
+              className="min-h-[88px] rounded-2xl border border-brown/30 px-4 py-3 text-sm text-textLight dark:text-textDark"
+            />
+            <Text className="mt-1 text-right text-[10px] text-mutedLight dark:text-mutedDark">
+              {specialInstructions.length}/500
+            </Text>
             <View className="mt-5 flex-row gap-3">
               <View className="flex-1">
-                <Text className="mb-2 text-xs font-semibold text-[#8E939C]">
+                <Text className="mb-2 text-xs font-semibold text-mutedLight dark:text-mutedDark">
                   Starting time
                 </Text>
                 <TouchableOpacity
@@ -603,7 +756,7 @@ export default function UserSearchScreen() {
                 </TouchableOpacity>
               </View>
               <View className="flex-1">
-                <Text className="mb-2 text-xs font-semibold text-[#8E939C]">
+                <Text className="mb-2 text-xs font-semibold text-mutedLight dark:text-mutedDark">
                   Ending time
                 </Text>
                 <TouchableOpacity
@@ -617,9 +770,10 @@ export default function UserSearchScreen() {
                 </TouchableOpacity>
               </View>
             </View>
+            <ServiceRadiusPicker value={allowedRadiusM} onChange={setAllowedRadiusM} />
             {selectedProvider && (
               <View className="mt-4 rounded-2xl bg-brown/10 dark:bg-orangeRed/15 p-4">
-                <Text className="text-sm text-[#8E939C]">
+                <Text className="text-sm text-mutedLight dark:text-mutedDark">
                   Estimated duration:{" "}
                   {(() => {
                     const [sh, sm] = startTime.split(":").map(Number);
@@ -630,33 +784,31 @@ export default function UserSearchScreen() {
                   })()}{" "}
                   hours
                 </Text>
-                <Text className="text-sm text-[#8E939C]">Estimated price</Text>
+                <Text className="text-sm text-mutedLight dark:text-mutedDark">Estimated price</Text>
                 <Text className="mt-1 text-2xl font-bold text-brown dark:text-orangeRed">
-                  ₹
-                  {(() => {
+                  ₹{(() => {
                     const [sh, sm] = startTime.split(":").map(Number);
                     const [eh, em] = endTime.split(":").map(Number);
                     let hours = (eh * 60 + em - (sh * 60 + sm)) / 60;
                     if (hours <= 0) hours += 24;
-                    return Math.min(hours, 12) * selectedProvider.rate;
+                    return calculateServiceBill(bookingHourlyRate, Math.min(hours, 12) * 3600, 0).total.toFixed(2);
                   })()}
                 </Text>
-                <Text className="mt-1 text-xs text-[#8E939C]">
-                  ₹{selectedProvider.rate}/hr · Final amount may change if the
-                  provider suggests a different schedule.
+                <Text className="mt-1 text-xs text-mutedLight dark:text-mutedDark">
+                  ₹{selectedProvider.rate}/hr with a 1-hour minimum. Extra time is pro-rata; unapproved delay adds a 15% surcharge. Add-ons need provider confirmation.
                 </Text>
               </View>
             )}
             <TouchableOpacity
               onPress={submitBooking}
               disabled={isBooking}
-              className="mt-5 items-center rounded-2xl bg-brown dark:bg-orangeRed py-4"
+              className="mt-5 w-2/3 self-center items-center rounded-2xl border border-surfaceBorderLight bg-brown py-4 dark:border-surfaceBorderDark dark:bg-actionDark"
             >
               {isBooking ? (
                 <ActivityIndicator color="#FDF6E9" />
               ) : (
-                <Text className="font-bold text-[#FDF6E9]">
-                  Send Care Request
+                <Text className="font-bold text-white">
+                  Send Service Request
                 </Text>
               )}
             </TouchableOpacity>
@@ -668,8 +820,8 @@ export default function UserSearchScreen() {
                 Cancel
               </Text>
             </TouchableOpacity>
-          </View>
-        </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
 
       {timePickerTarget && (
@@ -702,18 +854,29 @@ export default function UserSearchScreen() {
         visible={showLocationPicker}
         transparent
         animationType="slide"
-        onRequestClose={() => {
-          if (location) setShowLocationPicker(false);
-        }}
+        onRequestClose={() => setShowLocationPicker(false)}
       >
         <View className="flex-1 justify-end bg-black/40">
-          <View className="bg-bgLight dark:bg-bgDark rounded-t-3xl px-5 pt-6 pb-8">
+          <ScrollView
+            className="mb-16 max-h-[85%] rounded-t-3xl bg-surfaceLight dark:bg-surfaceDark border border-surfaceBorderLight dark:border-surfaceBorderDark"
+            contentContainerClassName="px-5 pt-6 pb-8"
+            keyboardShouldPersistTaps="handled"
+          >
             <Text className="text-xl font-bold text-textLight dark:text-textDark">
               Where do you need care?
             </Text>
-            <Text className="text-sm text-[#8E939C] mt-1 mb-5">
+            <Text className="text-sm text-mutedLight dark:text-mutedDark mt-1 mb-5">
               We’ll show providers who serve that area.
             </Text>
+            {circles.map((circle) => (
+              <TouchableOpacity key={circle.id} onPress={() => chooseCircle(circle)} className="flex-row items-center rounded-2xl border border-brown/30 p-4 mb-3">
+                <SymbolView name="person.2.fill" size={20} tintColor="#A24B2A" />
+                <View className="flex-1 ml-3">
+                  <Text className="font-semibold text-textLight dark:text-textDark">{circle.elder_name || circle.name}’s care circle</Text>
+                  <Text numberOfLines={2} className="mt-1 text-xs text-mutedLight dark:text-mutedDark">{circle.service_address || "Home location needed"}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
             {savedLocation && (
               <TouchableOpacity
                 onPress={chooseSavedLocation}
@@ -726,7 +889,7 @@ export default function UserSearchScreen() {
                   </Text>
                   <Text
                     numberOfLines={2}
-                    className="text-xs text-[#8E939C] mt-1"
+                    className="text-xs text-mutedLight dark:text-mutedDark mt-1"
                   >
                     {savedLocationLabel}
                   </Text>
@@ -746,37 +909,15 @@ export default function UserSearchScreen() {
               </Text>
               {isLocating && <ActivityIndicator color="#A24B2A" />}
             </TouchableOpacity>
-            <TextInput
-              value={manualLocation}
-              onChangeText={setManualLocation}
-              placeholder="Enter city or address"
-              placeholderTextColor="#8E939C"
-              className="border border-brown/30 rounded-2xl px-4 py-3 text-textLight dark:text-textDark mb-3"
-            />
             <TouchableOpacity
-              onPress={chooseManualLocation}
-              disabled={isGeocoding}
-              className="bg-brown dark:bg-orangeRed rounded-2xl py-3 items-center"
+              onPress={() => setShowLocationPicker(false)}
+              className="items-center mt-4"
             >
-              {isGeocoding ? (
-                <ActivityIndicator color="#FDF6E9" />
-              ) : (
-                <Text className="font-bold text-[#FDF6E9]">
-                  Search this location
-                </Text>
-              )}
+              <Text className="text-sm font-semibold text-brown dark:text-orangeRed">
+                Cancel
+              </Text>
             </TouchableOpacity>
-            {location && (
-              <TouchableOpacity
-                onPress={() => setShowLocationPicker(false)}
-                className="items-center mt-4"
-              >
-                <Text className="text-sm font-semibold text-brown dark:text-orangeRed">
-                  Cancel
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </SafeAreaView>

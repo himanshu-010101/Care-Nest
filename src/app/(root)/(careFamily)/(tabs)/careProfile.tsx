@@ -1,19 +1,32 @@
+import { GradientBackdrop } from "@/components/GradientBackdrop";
+import { ManageServicesPricing } from "@/components/ManageServicesPricing";
 import { useClerk, useUser } from "@clerk/expo";
 import { useSupabase } from "@/hooks/useSupabase";
+import { useTabSwipe } from "@/hooks/useTabSwipe";
 import { useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
-import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { FontAwesomeSymbol as SymbolView } from "@/components/FontAwesomeSymbol";
+import { Alert, Platform, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import Animated, { FadeInUp } from "react-native-reanimated";
 import { useEffect, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function CareFamilyProfileScreen() {
+  const tabSwipe = useTabSwipe(
+    [
+      { path: "/(root)/(careFamily)/(tabs)/(main)/dashboard" },
+      { path: "/(root)/(careFamily)/(tabs)/(main)/jobs" },
+      { path: "/(root)/(careFamily)/(tabs)/(main)/groups" },
+      { path: "/(root)/(careFamily)/(tabs)/careProfile" },
+    ],
+    "/(root)/(careFamily)/(tabs)/careProfile",
+  );
   const { user } = useUser();
   const supabase = useSupabase();
   const { signOut } = useClerk();
   const router = useRouter();
   const [isAvailable, setIsAvailable] = useState(false);
   const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
+  const [manageServicesVisible, setManageServicesVisible] = useState(false);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -89,7 +102,12 @@ export default function CareFamilyProfileScreen() {
   ];
 
   return (
-    <SafeAreaView edges={["top"]} className="flex-1 bg-bgLight dark:bg-bgDark">
+    <SafeAreaView
+      edges={["top"]}
+      className="flex-1 bg-transparent"
+      {...tabSwipe.panHandlers}
+    >
+      <GradientBackdrop />
       {/* Reanimated Animated.View for distinct smooth transition effect */}
       <Animated.View
         entering={FadeInUp.duration(350).springify()}
@@ -97,14 +115,15 @@ export default function CareFamilyProfileScreen() {
       >
         <ScrollView
           contentContainerClassName="px-5 pt-3 pb-12"
+          contentContainerStyle={Platform.OS === "android" ? { paddingBottom: 128 } : undefined}
           showsVerticalScrollIndicator={false}
         >
-          <Text className="text-2xl font-bold text-textLight dark:text-textDark mb-4">
+          <Text className="text-2xl font-bold text-white mb-4">
             Care Family Profile
           </Text>
 
           {/* Agency Card */}
-          <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-3xl p-5 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-6 shadow-md items-center">
+          <View className="bg-surfaceLight dark:bg-surfaceDark rounded-3xl p-5 border mb-6 shadow-md items-center border-surfaceBorderLight dark:border-surfaceBorderDark">
             <View className="h-20 w-20 rounded-full bg-brown/20 dark:bg-orangeRed/20 items-center justify-center mb-3 border-2 border-brown dark:border-orangeRed">
               <SymbolView
                 name="building.2.crop.circle.fill"
@@ -122,7 +141,7 @@ export default function CareFamilyProfileScreen() {
                 tintColor="#3b82f6"
               />
             </View>
-            <Text className="text-xs text-[#8E939C]">
+            <Text className="text-xs text-mutedLight dark:text-mutedDark">
               {user?.primaryEmailAddress?.emailAddress}
             </Text>
             <View className="bg-brown/10 dark:bg-orangeRed/15 px-3 py-1 rounded-full mt-3">
@@ -135,13 +154,13 @@ export default function CareFamilyProfileScreen() {
           <TouchableOpacity
             onPress={toggleAvailability}
             disabled={isUpdatingAvailability}
-            className="flex-row items-center justify-between bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl p-4 border-[1.5px] border-brown/25 dark:border-orangeRed/35 mb-6"
+            className="flex-row items-center justify-between bg-surfaceLight dark:bg-surfaceDark rounded-2xl p-4 border mb-6 border-surfaceBorderLight dark:border-surfaceBorderDark"
           >
             <View className="flex-1 mr-4">
               <Text className="font-bold text-textLight dark:text-textDark">
                 Available for new requests
               </Text>
-              <Text className="text-xs text-[#8E939C] mt-1">
+              <Text className="text-xs text-mutedLight dark:text-mutedDark mt-1">
                 {isAvailable
                   ? "Users can find and book you nearby."
                   : "You are hidden from new search results."}
@@ -159,13 +178,14 @@ export default function CareFamilyProfileScreen() {
           {/* Settings Sections */}
           {sections.map((section, sIdx) => (
             <View key={sIdx} className="mb-5">
-              <Text className="text-xs font-bold uppercase tracking-wider text-[#8E939C] mb-2 px-1">
+              <Text className="text-xs font-bold uppercase tracking-wider text-mutedLight dark:text-mutedDark mb-2 px-1">
                 {section.title}
               </Text>
-              <View className="bg-[#F3E2C8] dark:bg-[#162752] rounded-2xl border-[1.5px] border-brown/25 dark:border-orangeRed/35 overflow-hidden shadow-md">
+              <View className="bg-surfaceLight dark:bg-surfaceDark rounded-2xl border overflow-hidden shadow-md border-surfaceBorderLight dark:border-surfaceBorderDark">
                 {section.items.map((item, iIdx) => (
                   <TouchableOpacity
                     key={iIdx}
+                    onPress={item.label === "Service Catalog & Pricing" ? () => setManageServicesVisible(true) : undefined}
                     className={`flex-row items-center justify-between p-4 ${
                       iIdx !== section.items.length - 1
                         ? "border-b border-brown/15 dark:border-orangeRed/20"
@@ -204,6 +224,7 @@ export default function CareFamilyProfileScreen() {
           </TouchableOpacity>
         </ScrollView>
       </Animated.View>
+      {user?.id && <ManageServicesPricing caretakerId={user.id} visible={manageServicesVisible} onClose={() => setManageServicesVisible(false)} onSaved={() => {}} />}
     </SafeAreaView>
   );
 }

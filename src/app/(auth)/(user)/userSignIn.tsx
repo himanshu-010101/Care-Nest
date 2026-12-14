@@ -1,3 +1,4 @@
+import { GradientBackdrop } from "@/components/GradientBackdrop";
 import {
   CodeFormValues,
   codeSchema,
@@ -188,8 +189,9 @@ export default function UserSignIn() {
     return (
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1 bg-bgLight dark:bg-bgDark"
+        className="flex-1 bg-transparent"
       >
+      <GradientBackdrop />
         <ScrollView
           contentContainerClassName="flex-grow justify-center px-6 py-12"
           keyboardShouldPersistTaps="handled"
@@ -200,12 +202,12 @@ export default function UserSignIn() {
             resizeMode="contain"
           />
 
-          <View className="mt-4">
+          <View className="mt-4 rounded-3xl border border-surfaceBorderLight bg-surfaceLight p-5 shadow-lg dark:border-surfaceBorderDark dark:bg-surfaceDark">
             <Text className="text-3xl font-bold text-textLight dark:text-textDark mb-2 leading-tight text-center">
               Two-Factor Verification
             </Text>
 
-            <Text className="text-base font-semibold text-[#8E939C] mb-2 leading-tight text-center">
+            <Text className="text-base font-semibold text-mutedLight dark:text-mutedDark mb-2 leading-tight text-center">
               Care Today, Comfort Always
             </Text>
 
@@ -238,7 +240,7 @@ export default function UserSignIn() {
                   onBlur={onBlur}
                   keyboardType="number-pad"
                   autoCapitalize="none"
-                  className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark text-center text-xl tracking-widest mb-2"
+                  className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark text-center text-xl tracking-widest mb-2"
                 />
               )}
             />
@@ -251,19 +253,19 @@ export default function UserSignIn() {
             <TouchableOpacity
               onPress={() => handleCodeSubmit(onVerifySecondFactorPress)()}
               disabled={isVerifying}
-              className="w-3/4 bg-brown self-center dark:bg-[#eb6b31] py-4 rounded-full justify-center items-center mt-3 mb-4"
+              className="w-2/3 bg-brown self-center dark:bg-actionDark border border-surfaceBorderLight dark:border-surfaceBorderDark py-4 rounded-full justify-center items-center mt-3 mb-4"
             >
               {isVerifying ? (
                 <ActivityIndicator color="#FDF6E9" />
               ) : (
-                <Text className="text-lg font-bold text-textDark">
+                <Text className="text-lg font-bold text-white">
                   Verify & Sign In
                 </Text>
               )}
             </TouchableOpacity>
 
             <View className="flex-row justify-center items-center gap-1 mt-2">
-              <Text className="text-[#8E939C]">{"Didn't receive the code?"}</Text>
+              <Text className="text-mutedLight dark:text-mutedDark">{"Didn't receive the code?"}</Text>
               <TouchableOpacity onPress={onResendCode}>
                 <Text className="font-semibold text-blue-400">Resend</Text>
               </TouchableOpacity>
@@ -273,7 +275,7 @@ export default function UserSignIn() {
               onPress={onCancelSecondFactor}
               className="mt-6 items-center"
             >
-              <Text className="text-sm text-[#8E939C] underline">
+              <Text className="text-sm text-mutedLight dark:text-mutedDark underline">
                 Wrong credentials? Back to Sign In
               </Text>
             </TouchableOpacity>
@@ -291,8 +293,9 @@ export default function UserSignIn() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      className="flex-1 bg-bgLight dark:bg-bgDark"
+      className="flex-1 bg-transparent"
     >
+      <GradientBackdrop />
       <ScrollView
         contentContainerClassName="flex-grow justify-center px-6 py-12"
         keyboardShouldPersistTaps="handled"
@@ -303,12 +306,12 @@ export default function UserSignIn() {
           resizeMode="contain"
         />
 
-        <View className="mt-4">
+        <View className="mt-4 rounded-3xl border border-surfaceBorderLight bg-surfaceLight p-5 shadow-lg dark:border-surfaceBorderDark dark:bg-surfaceDark">
           <Text className="text-3xl font-bold text-textLight dark:text-textDark mb-2 leading-tight text-center">
             Welcome Back
           </Text>
 
-          <Text className="text-lg font-semibold text-[#8E939C] mb-2 leading-tight text-center pb-6">
+          <Text className="text-lg font-semibold text-mutedLight dark:text-mutedDark mb-2 leading-tight text-center pb-6">
             Sign in to continue your journey
           </Text>
 
@@ -330,7 +333,7 @@ export default function UserSignIn() {
                 onBlur={onBlur}
                 autoCapitalize="none"
                 keyboardType="email-address"
-                className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
               />
             )}
           />
@@ -352,7 +355,7 @@ export default function UserSignIn() {
                 onBlur={onBlur}
                 autoCapitalize="none"
                 secureTextEntry
-                className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
               />
             )}
           />
@@ -370,18 +373,18 @@ export default function UserSignIn() {
           <TouchableOpacity
             onPress={() => handleSubmit(onSignInPress)()}
             disabled={isLoading}
-            className="w-3/4 bg-brown self-center dark:bg-[#eb6b31] py-4 rounded-full justify-center items-center mt-3 mb-4"
+            className="w-2/3 bg-brown self-center dark:bg-actionDark border border-surfaceBorderLight dark:border-surfaceBorderDark py-4 rounded-full justify-center items-center mt-3 mb-4"
           >
             {isLoading ? (
               <ActivityIndicator color="#FDF6E9" />
             ) : (
-              <Text className="text-lg font-bold text-textDark">Sign In</Text>
+              <Text className="text-lg font-bold text-white">Sign In</Text>
             )}
           </TouchableOpacity>
         </View>
 
         <View className="flex-row justify-center mt-2">
-          <Text className="text-[#8E939C]">{"Don't have an Account? "}</Text>
+          <Text className="text-mutedLight dark:text-mutedDark">{"Don't have an Account? "}</Text>
           <Link href="/(auth)/(user)/userSignUp">
             <Text className="font-semibold text-blue-400 shrink-0">
               Sign-Up{"   "}
@@ -391,7 +394,7 @@ export default function UserSignIn() {
 
         {/* Link to Care Family Portal */}
         <View className="mt-8 pt-6 border-t border-[#8E939C]/30 items-center">
-          <Text className="text-sm text-[#8E939C] mb-2 text-center">
+          <Text className="text-sm text-mutedLight dark:text-mutedDark mb-2 text-center">
             Are you registered as a Care Family?
           </Text>
           <TouchableOpacity

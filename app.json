@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FDF6E9",
         "foregroundImage": "./assets/images/logoLight.png"
@@ -35,11 +36,18 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow CareNest to access your location to automatically fill your address."
+          "locationWhenInUsePermission": "Allow CareNest to use your location to fill your address and confirm arrival for care visits."
         }
       ],
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Allow CareNest to share live video with the friend who requested it.",
+          "microphonePermission": "Allow CareNest to share live audio with the friend who requested it."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

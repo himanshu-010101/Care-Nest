@@ -1,7 +1,9 @@
+import { GradientBackdrop } from "@/components/GradientBackdrop";
 import { OnboardingIllustration } from "@/components/OnboardingIllustration";
 import { useGpsLocation } from "@/hooks/useGpsLocation";
 import { useSupabase } from "@/hooks/useSupabase";
 import { CARE_FAMILY_STEP_ILLUSTRATIONS } from "@/lib/onboardingIllustrations";
+import { SERVICE_CATALOG } from "@/lib/serviceCatalog";
 import {
     CareFamilyOnboardingFormValues,
     careFamilyOnboardingSchema,
@@ -46,13 +48,10 @@ const POPULAR_LANGUAGES = [
   "Arabic",
 ];
 
-const AVAILABLE_SERVICES = [
-  { id: 1, name: "Caretaking" },
-  { id: 2, name: "Grooming" },
-  { id: 3, name: "Cleaning" },
-  { id: 4, name: "Physiotherapy" },
-  { id: 5, name: "Nursing" },
-];
+const AVAILABLE_SERVICES = SERVICE_CATALOG.map((service, index) => ({
+  id: index + 1,
+  name: service.name,
+}));
 
 const SKILL_TAGS = [
   "Elderly Care",
@@ -300,13 +299,14 @@ export default function CareFamilyOnboardingScreen() {
 
         if (serviceIdsByName.size !== selectedServiceNames.length) {
           throw new Error(
-            "One or more selected care services are missing in Supabase. Run supabase/004_care_services.sql.",
+            "One or more selected services are missing in Supabase. Run supabase/027_service_catalog.sql.",
           );
         }
 
         const serviceRows = selectedServiceNames.map((serviceName) => ({
           caretaker_id: userId,
           service_id: serviceIdsByName.get(serviceName)!,
+          hourly_rate: rateNum,
         }));
 
         const { error: servicesError } = await supabase
@@ -372,9 +372,10 @@ export default function CareFamilyOnboardingScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      className="flex-1 bg-bgLight dark:bg-bgDark"
+      className="flex-1 bg-transparent"
     >
-      <StatusBar style="dark" />
+      <GradientBackdrop />
+      <StatusBar style="auto" />
       <ScrollView
         contentContainerClassName="flex-grow"
         keyboardShouldPersistTaps="handled"
@@ -388,7 +389,7 @@ export default function CareFamilyOnboardingScreen() {
           errorLogPrefix="Unable to load care professional onboarding GIF:"
         />
 
-        <View className="mt-2 px-6">
+        <View className="mx-4 mt-2 rounded-3xl border border-surfaceBorderLight bg-surfaceLight px-5 py-6 dark:border-surfaceBorderDark dark:bg-surfaceDark">
           <View className="flex-row gap-2 mb-5">
             {Array.from({ length: TOTAL_STEPS }, (_, index) => (
               <View
@@ -415,7 +416,7 @@ export default function CareFamilyOnboardingScreen() {
             {currentStep === 3 && "Rates & Base Location"}
           </Text>
 
-          <Text className="text-base font-semibold text-[#8E939C] mb-5 text-center">
+          <Text className="text-base font-semibold text-mutedLight dark:text-mutedDark mb-5 text-center">
             Step{" "}
             <Text className="font-extrabold text-brown dark:text-orangeRed">
               {currentStep}
@@ -451,7 +452,7 @@ export default function CareFamilyOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     autoCapitalize="words"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -472,7 +473,7 @@ export default function CareFamilyOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     keyboardType="phone-pad"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -493,9 +494,9 @@ export default function CareFamilyOnboardingScreen() {
                     <TouchableOpacity
                       key={g}
                       onPress={() => setValue("gender", g, { shouldValidate: true })}
-                      className={`px-4 py-2.5 items-center rounded-full border-[1px] ${
+                      className={`px-4 py-2.5 items-center rounded-full border ${
                         isSelected
-                          ? "bg-brown dark:bg-[#eb6b31] border-brown dark:border-orangeRed"
+                          ? "bg-brown dark:bg-actionDark border-brown dark:border-orangeRed"
                           : "border-brown/40 dark:border-orangeRed/40 bg-transparent"
                       }`}
                     >
@@ -529,7 +530,7 @@ export default function CareFamilyOnboardingScreen() {
                   </Text>
                 )}
               </View>
-              <Text className="text-xs text-[#8E939C] mb-2 px-1">
+              <Text className="text-xs text-mutedLight dark:text-mutedDark mb-2 px-1">
                 Select your languages below (first selected will be your preferred language):
               </Text>
 
@@ -604,7 +605,7 @@ export default function CareFamilyOnboardingScreen() {
                     onBlur={onBlur}
                     multiline
                     numberOfLines={3}
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-2xl text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 min-h-[75px]"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-2xl text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 min-h-[75px]"
                   />
                 )}
               />
@@ -624,7 +625,7 @@ export default function CareFamilyOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     keyboardType="numeric"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -654,10 +655,10 @@ export default function CareFamilyOnboardingScreen() {
                           : [...selectedServices, svc.id];
                         setValue("services", updated, { shouldValidate: true });
                       }}
-                      className={`flex-row items-center justify-between border-[1.5px] px-5 py-4 rounded-2xl shadow-md ${
+                      className={`flex-row items-center justify-between border px-5 py-4 rounded-2xl shadow-md ${
                         selected
                           ? "bg-brown/20 dark:bg-[#1C3268] border-brown dark:border-orangeRed"
-                          : "bg-[#F3E2C8] dark:bg-[#162752] border-brown/25 dark:border-orangeRed/35"
+                          : "bg-surfaceLight dark:bg-surfaceDark border-brown/25 dark:border-orangeRed/35"
                       }`}
                     >
                       <Text className="text-base font-bold text-textLight dark:text-textDark">
@@ -666,7 +667,7 @@ export default function CareFamilyOnboardingScreen() {
                       <View
                         className={`px-3 py-1 rounded-full ${
                           selected
-                            ? "bg-brown dark:bg-[#eb6b31]"
+                            ? "bg-brown dark:bg-actionDark"
                             : "bg-brown/15 dark:bg-orangeRed/15"
                         }`}
                       >
@@ -705,9 +706,9 @@ export default function CareFamilyOnboardingScreen() {
                           : [...selectedSkills, skill];
                         setValue("skills", updated, { shouldValidate: true });
                       }}
-                      className={`px-3.5 py-1.5 rounded-full border-[1px] ${
+                      className={`px-3.5 py-1.5 rounded-full border ${
                         selected
-                          ? "bg-brown dark:bg-[#eb6b31] border-brown dark:border-orangeRed shadow-sm"
+                          ? "bg-brown dark:bg-actionDark border-brown dark:border-orangeRed shadow-sm"
                           : "border-brown/40 dark:border-orangeRed/40 bg-transparent"
                       }`}
                     >
@@ -749,7 +750,7 @@ export default function CareFamilyOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     keyboardType="numeric"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 text-center"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 text-center"
                   />
                 )}
               />
@@ -770,7 +771,7 @@ export default function CareFamilyOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     keyboardType="numeric"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 text-center"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 text-center"
                   />
                 )}
               />
@@ -788,7 +789,7 @@ export default function CareFamilyOnboardingScreen() {
               <TouchableOpacity
                 onPress={handleApplyGpsLocation}
                 disabled={isLocating}
-                className="flex-row items-center justify-between p-4 mb-4 rounded-2xl bg-[#F3E2C8] dark:bg-[#162752] border-[1.5px] border-brown/30 dark:border-orangeRed/40 shadow-sm"
+                className="flex-row items-center justify-between p-4 mb-4 rounded-2xl bg-surfaceLight dark:bg-surfaceDark border shadow-sm border-surfaceBorderLight dark:border-surfaceBorderDark"
               >
                 <View className="flex-row items-center flex-1 mr-2">
                   <View className="w-10 h-10 rounded-full bg-brown/15 dark:bg-orangeRed/20 items-center justify-center mr-3">
@@ -806,7 +807,7 @@ export default function CareFamilyOnboardingScreen() {
                         ? "Location Detected via GPS ✓"
                         : "Auto-Fill Base Location via GPS"}
                     </Text>
-                    <Text className="text-xs text-[#8E939C]">
+                    <Text className="text-xs text-mutedLight dark:text-mutedDark">
                       {isLocating
                         ? "Fetching coordinates and reverse-geocoding..."
                         : locationSuccess
@@ -815,7 +816,7 @@ export default function CareFamilyOnboardingScreen() {
                     </Text>
                   </View>
                 </View>
-                <View className="px-3 py-1.5 rounded-full bg-brown dark:bg-[#eb6b31]">
+                <View className="px-3 py-1.5 rounded-full bg-brown dark:bg-actionDark">
                   <Text className="text-xs font-bold text-textDark">
                     {isLocating ? "Detecting..." : locationSuccess ? "Refresh" : "Detect"}
                   </Text>
@@ -840,7 +841,7 @@ export default function CareFamilyOnboardingScreen() {
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -862,7 +863,7 @@ export default function CareFamilyOnboardingScreen() {
                         value={value}
                         onChangeText={onChange}
                         onBlur={onBlur}
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -884,7 +885,7 @@ export default function CareFamilyOnboardingScreen() {
                         value={value}
                         onChangeText={onChange}
                         onBlur={onBlur}
-                        className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                        className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
@@ -907,7 +908,7 @@ export default function CareFamilyOnboardingScreen() {
                     onChangeText={onChange}
                     onBlur={onBlur}
                     keyboardType="numeric"
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 text-center"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1 text-center"
                   />
                 )}
               />
@@ -931,24 +932,24 @@ export default function CareFamilyOnboardingScreen() {
                     shouldValidate: true,
                   })
                 }
-                className={`flex-row items-center justify-between border-[1.5px] px-5 py-4 rounded-2xl shadow-md mb-3 ${
+                className={`flex-row items-center justify-between border px-5 py-4 rounded-2xl shadow-md mb-3 ${
                   policeVerified
                     ? "bg-brown/20 dark:bg-[#1C3268] border-brown dark:border-orangeRed"
-                    : "bg-[#F3E2C8] dark:bg-[#162752] border-brown/25 dark:border-orangeRed/35"
+                    : "bg-surfaceLight dark:bg-surfaceDark border-brown/25 dark:border-orangeRed/35"
                 }`}
               >
                 <View className="flex-1 mr-2">
                   <Text className="text-base font-bold text-textLight dark:text-textDark">
                     Police Clearance Verified
                   </Text>
-                  <Text className="text-xs text-[#8E939C] mt-0.5">
+                  <Text className="text-xs text-mutedLight dark:text-mutedDark mt-0.5">
                     Background verification and security badge
                   </Text>
                 </View>
                 <View
                   className={`px-3.5 py-1.5 rounded-full ${
                     policeVerified
-                      ? "bg-brown dark:bg-[#eb6b31]"
+                      ? "bg-brown dark:bg-actionDark"
                       : "bg-brown/15 dark:bg-orangeRed/15"
                   }`}
                 >
@@ -978,7 +979,7 @@ export default function CareFamilyOnboardingScreen() {
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
-                    className="border-[1px] px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
+                    className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
                 )}
               />
@@ -989,9 +990,9 @@ export default function CareFamilyOnboardingScreen() {
           {currentStep < TOTAL_STEPS ? (
             <TouchableOpacity
               onPress={nextStep}
-              className="w-3/4 bg-brown self-center dark:bg-[#eb6b31] py-4 rounded-full justify-center items-center mt-4 mb-4"
+              className="w-2/3 bg-brown self-center dark:bg-actionDark border border-surfaceBorderLight dark:border-surfaceBorderDark py-4 rounded-full justify-center items-center mt-4 mb-4"
             >
-              <Text className="text-lg font-bold text-textDark">
+              <Text className="text-lg font-bold text-white">
                 Continue to Step {currentStep + 1}
               </Text>
             </TouchableOpacity>
@@ -999,12 +1000,12 @@ export default function CareFamilyOnboardingScreen() {
             <TouchableOpacity
               onPress={() => handleSubmit(completeOnboarding)()}
               disabled={isSubmitting}
-              className="w-3/4 bg-brown self-center dark:bg-[#eb6b31] py-4 rounded-full justify-center items-center mt-4 mb-4"
+              className="w-2/3 bg-brown self-center dark:bg-actionDark border border-surfaceBorderLight dark:border-surfaceBorderDark py-4 rounded-full justify-center items-center mt-4 mb-4"
             >
               {isSubmitting ? (
                 <ActivityIndicator color="#FDF6E9" />
               ) : (
-                <Text className="text-lg font-bold text-textDark">
+                <Text className="text-lg font-bold text-white">
                   Complete Agency Setup
                 </Text>
               )}
@@ -1015,7 +1016,7 @@ export default function CareFamilyOnboardingScreen() {
           <View className="flex-row justify-center items-center gap-6 mt-2">
             {currentStep > 1 && (
               <TouchableOpacity onPress={prevStep}>
-                <Text className="text-sm text-[#8E939C] underline">
+                <Text className="text-sm text-mutedLight dark:text-mutedDark underline">
                   Back to Previous Step
                 </Text>
               </TouchableOpacity>
