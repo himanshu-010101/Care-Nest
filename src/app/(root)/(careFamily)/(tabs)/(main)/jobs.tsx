@@ -31,7 +31,16 @@ type Request = {
   family_id: string;
   family_name: string;
   family_city: string | null;
+  family_age?: number | null;
+  family_gender?: string | null;
   elder_name: string | null;
+  elder_age?: number | null;
+  elder_gender?: string | null;
+  elder_blood_group?: string | null;
+  elder_medical_conditions?: string | null;
+  elder_allergies?: string | null;
+  elder_mobility?: string | null;
+  elder_languages?: string[] | null;
   service_address: string | null;
   special_instructions: string | null;
   start_time: string;
@@ -75,6 +84,7 @@ export default function CareFamilyJobsScreen() {
       { path: "/(root)/(careFamily)/(tabs)/(main)/dashboard" },
       { path: "/(root)/(careFamily)/(tabs)/(main)/jobs" },
       { path: "/(root)/(careFamily)/(tabs)/(main)/groups" },
+      { path: "/(root)/(careFamily)/(tabs)/(main)/charts" },
       { path: "/(root)/(careFamily)/(tabs)/careProfile" },
     ],
     "/(root)/(careFamily)/(tabs)/(main)/jobs",
@@ -248,24 +258,88 @@ export default function CareFamilyJobsScreen() {
     status: "accepted" | "rejected",
   ) => {
     setIsUpdating(true);
-    const { error } = await supabase
-      .from("bookings")
-      .update({ status })
-      .eq("id", request.id)
-      .eq("caretaker_id", userId || "");
-    setIsUpdating(false);
-    if (error) {
-      Alert.alert("Could not update request", error.message);
-      return;
+    try {
+      if (status === "accepted" && userId) {
+        const { data: activeBookings, error: checkError } = await supabase
+          .from("bookings")
+          .select("id, start_time, end_time, status")
+          .eq("caretaker_id", userId)
+          .neq("id", request.id)
+          .in("status", ["accepted", "ongoing"]);
+        if (checkError) throw checkError;
+
+        const requestedStart = Date.parse(request.start_time);
+        const requestedEnd = Date.parse(request.end_time);
+        const conflict = (activeBookings || []).find((booking) =>
+          Date.parse(request.start_time) < Date.parse(booking.end_time) &&
+          Date.parse(request.end_time) > Date.parse(booking.start_time),
+        );
+
+        if (conflict) {
+          let conflictingRequest = requests.find((item) => item.id === conflict.id);
+          if (!conflictingRequest) {
+            const { data, error } = await supabase.rpc(
+              "get_care_requests_for_caretaker",
+              { p_caretaker_id: userId },
+            );
+            if (error) throw error;
+            conflictingRequest = ((data || []) as Request[]).find(
+              (item) => item.id === conflict.id,
+            );
+            if (conflictingRequest) setRequests((current) => [
+              ...current.filter((item) => item.id !== conflictingRequest!.id),
+              conflictingRequest!,
+            ]);
+          }
+          setIsUpdating(false);
+          const conflictTime = scheduleLabel({
+            ...request,
+            start_time: conflict.start_time,
+            end_time: conflict.end_time,
+          });
+          Alert.alert(
+            "Schedule conflict",
+            `This request overlaps another ${conflict.status} booking (${conflictTime}). Review that booking before accepting this request.`,
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "View Existing Booking",
+                onPress: () => {
+                  if (conflictingRequest) void openRequestDetails(conflictingRequest);
+                  else router.push("/(root)/(careFamily)/(tabs)/(main)/jobs");
+                },
+              },
+            ],
+          );
+          return;
+        }
+        if (!Number.isFinite(requestedStart) || !Number.isFinite(requestedEnd)) {
+          throw new Error("Could not verify this request's scheduled time.");
+        }
+      }
+
+      const { error } = await supabase
+        .from("bookings")
+        .update({ status })
+        .eq("id", request.id)
+        .eq("caretaker_id", userId || "");
+      if (error) throw error;
+      setSelectedRequest(null);
+      await loadRequests();
+      Alert.alert(
+        status === "accepted" ? "Request accepted" : "Request declined",
+        status === "accepted"
+          ? "The user has been notified that you accepted their request."
+          : "The request was declined.",
+      );
+    } catch (error) {
+      Alert.alert(
+        status === "accepted" ? "Could not check or accept request" : "Could not update request",
+        error instanceof Error ? error.message : "Please try again.",
+      );
+    } finally {
+      setIsUpdating(false);
     }
-    setSelectedRequest(null);
-    await loadRequests();
-    Alert.alert(
-      status === "accepted" ? "Request accepted" : "Request declined",
-      status === "accepted"
-        ? "The user has been notified that you accepted their request."
-        : "The request was declined.",
-    );
   };
 
   const deleteRequest = (request: Request) => {
@@ -445,11 +519,13 @@ export default function CareFamilyJobsScreen() {
               )}
               onDelete={() => deleteRequest(item)}
             >
-              <TouchableOpacity
-              onPress={() => openRequestDetails(item)}
-                activeOpacity={0.9}
-                className={`${requestCardClass(item.status)} rounded-2xl p-4 border mb-3 shadow-md`}
-              >
+              <View className={`${requestCardClass(item.status)} rounded-2xl p-4 border mb-3 shadow-md`}>
+                <TouchableOpacity
+                  onPress={() => openRequestDetails(item)}
+                  activeOpacity={0.9}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View request from ${item.family_name || "care user"}`}
+                >
                 <View className="flex-row justify-between items-start mb-1.5">
                   <View className="flex-1 mr-2">
                     <View
@@ -488,18 +564,6 @@ export default function CareFamilyJobsScreen() {
                     </Text>
                   </View>
                   <View className="items-end">
-                    {["rejected", "cancelled"].includes(
-                      item.status.toLowerCase(),
-                    ) && (
-                      <TouchableOpacity
-                        onPress={() => deleteRequest(item)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Delete request"
-                        className="h-11 w-11 items-center justify-center rounded-full bg-red-100 dark:bg-red-950/60"
-                      >
-                        <Ionicons name="trash-outline" size={20} color="#DC2626" />
-                      </TouchableOpacity>
-                    )}
                     <Text className="font-bold text-base text-brown dark:text-orangeRed">
                       ₹{Number(item.total_amount || 0).toFixed(2)} total
                     </Text>
@@ -532,28 +596,43 @@ export default function CareFamilyJobsScreen() {
                     </Text>
                   ) : null}
                 </View>
-                <View className="flex-row gap-2">
-                  <TouchableOpacity
-                    onPress={() => openRequestDetails(item)}
-                    className="flex-1 py-2 rounded-full border border-brown/30 dark:border-orangeRed/30 items-center"
-                  >
-                    <Text className="text-xs font-bold text-brown dark:text-orangeRed">
-                      View Details
-                    </Text>
-                  </TouchableOpacity>
-                  {item.status === "requested" && (
+                </TouchableOpacity>
+                {item.status === "requested" && (
+                  <View className="mt-3 flex-row gap-2">
+                    <TouchableOpacity
+                      onPress={() => handleRequest(item, "rejected")}
+                      disabled={isUpdating}
+                      accessibilityRole="button"
+                      className="flex-1 items-center rounded-full border border-red-500/40 py-2.5"
+                    >
+                      <Text className="text-xs font-bold text-red-600 dark:text-red-400">
+                        Decline Request
+                      </Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => handleRequest(item, "accepted")}
                       disabled={isUpdating}
-                      className="flex-1 py-2 rounded-full bg-brown dark:bg-actionDark items-center"
+                      accessibilityRole="button"
+                      className="flex-1 items-center rounded-full bg-brown py-2.5 dark:bg-actionDark"
                     >
                       <Text className="text-xs font-bold text-white">
                         Accept Request
                       </Text>
                     </TouchableOpacity>
-                  )}
-                </View>
-              </TouchableOpacity>
+                  </View>
+                )}
+                {["rejected", "cancelled"].includes(item.status.toLowerCase()) && (
+                  <TouchableOpacity
+                    onPress={() => deleteRequest(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete request"
+                    className="mt-3 flex-row items-center justify-center rounded-full bg-red-100 py-2 dark:bg-red-950/60"
+                  >
+                    <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                    <Text className="ml-2 text-xs font-bold text-red-600 dark:text-red-400">Delete Request</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             </SwipeToDelete>
           )}
         />
@@ -581,6 +660,20 @@ export default function CareFamilyJobsScreen() {
                 <Text className="mt-1 text-sm text-mutedLight dark:text-mutedDark">
                   {selectedRequest.family_city || "Location not provided"}
                 </Text>
+                {(selectedRequest.family_age != null || selectedRequest.family_gender) && (
+                  <View className="mt-3 flex-row flex-wrap gap-2">
+                    {selectedRequest.family_age != null && (
+                      <Text className="rounded-full border border-surfaceBorderLight bg-surfaceLight px-3 py-1 text-xs text-mutedLight dark:border-surfaceBorderDark dark:bg-surfaceDark dark:text-mutedDark">
+                        Age {selectedRequest.family_age}
+                      </Text>
+                    )}
+                    {selectedRequest.family_gender && (
+                      <Text className="rounded-full border border-surfaceBorderLight bg-surfaceLight px-3 py-1 text-xs capitalize text-mutedLight dark:border-surfaceBorderDark dark:bg-surfaceDark dark:text-mutedDark">
+                        {selectedRequest.family_gender}
+                      </Text>
+                    )}
+                  </View>
+                )}
                 <View className="mt-4 rounded-2xl bg-brown/10 dark:bg-orangeRed/15 p-4">
                   <Text className="text-xs font-bold uppercase text-brown dark:text-orangeRed">
                     Care request
@@ -590,6 +683,34 @@ export default function CareFamilyJobsScreen() {
                       ? `Elder: ${selectedRequest.elder_name}`
                       : "Elder details to be discussed"}
                   </Text>
+                  {(selectedRequest.elder_age != null || selectedRequest.elder_gender || selectedRequest.elder_blood_group) && (
+                    <View className="mt-2 flex-row flex-wrap gap-2">
+                      {selectedRequest.elder_age != null && (
+                        <Text className="rounded-full border border-surfaceBorderLight bg-surfaceLight px-3 py-1 text-xs text-mutedLight dark:border-surfaceBorderDark dark:bg-surfaceDark dark:text-mutedDark">
+                          Age {selectedRequest.elder_age}
+                        </Text>
+                      )}
+                      {selectedRequest.elder_gender && (
+                        <Text className="rounded-full border border-surfaceBorderLight bg-surfaceLight px-3 py-1 text-xs capitalize text-mutedLight dark:border-surfaceBorderDark dark:bg-surfaceDark dark:text-mutedDark">
+                          {selectedRequest.elder_gender}
+                        </Text>
+                      )}
+                      {selectedRequest.elder_blood_group && (
+                        <Text className="rounded-full border border-surfaceBorderLight bg-surfaceLight px-3 py-1 text-xs text-mutedLight dark:border-surfaceBorderDark dark:bg-surfaceDark dark:text-mutedDark">
+                          Blood group {selectedRequest.elder_blood_group}
+                        </Text>
+                      )}
+                    </View>
+                  )}
+                  {(selectedRequest.elder_medical_conditions || selectedRequest.elder_allergies || selectedRequest.elder_mobility || (selectedRequest.elder_languages && selectedRequest.elder_languages.length > 0)) && (
+                    <View className="mt-3 rounded-xl border border-surfaceBorderLight bg-surfaceLight p-3 dark:border-surfaceBorderDark dark:bg-surfaceDark">
+                      <Text className="text-xs font-bold text-brown dark:text-orangeRed">Care details</Text>
+                      {selectedRequest.elder_medical_conditions && <Text className="mt-1 text-sm text-textLight dark:text-textDark">Conditions: {selectedRequest.elder_medical_conditions}</Text>}
+                      {selectedRequest.elder_allergies && <Text className="mt-1 text-sm text-textLight dark:text-textDark">Allergies: {selectedRequest.elder_allergies}</Text>}
+                      {selectedRequest.elder_mobility && <Text className="mt-1 text-sm text-textLight dark:text-textDark">Mobility: {selectedRequest.elder_mobility}</Text>}
+                      {selectedRequest.elder_languages && selectedRequest.elder_languages.length > 0 && <Text className="mt-1 text-sm text-textLight dark:text-textDark">Languages: {selectedRequest.elder_languages.join(", ")}</Text>}
+                    </View>
+                  )}
                   <Text className="mt-1 text-sm text-mutedLight dark:text-mutedDark">
                     {selectedRequest.service_name || "Care service"}
                   </Text>

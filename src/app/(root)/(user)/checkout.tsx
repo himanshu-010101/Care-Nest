@@ -59,6 +59,12 @@ function isFutureVisit(start: Date) {
   return start.getTime() > Date.now();
 }
 
+function getTodayStart() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today;
+}
+
 export default function CheckoutScreen() {
   const {
     id,
@@ -198,7 +204,7 @@ export default function CheckoutScreen() {
     if (!isFutureVisit(start) || hours > 12 || hours <= 0) {
       Alert.alert(
         "Check the visit time",
-        "Choose a future visit of up to 12 hours.",
+        "Choose a date and time in the future for a visit of up to 12 hours.",
       );
       return;
     }
@@ -603,6 +609,7 @@ export default function CheckoutScreen() {
           key={timePickerTarget}
           value={timePickerTarget === "date" ? visitDate : pickerDate}
           mode={timePickerTarget === "date" ? "date" : "time"}
+          minimumDate={timePickerTarget === "date" ? getTodayStart() : undefined}
           display="spinner"
           is24Hour
           onValueChange={(event, selectedDate) => {

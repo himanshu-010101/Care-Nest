@@ -210,6 +210,7 @@ export default function UserGroupScreen() {
               title={item.my_role === "service_user" ? `Care with ${item.service_member_name}` : `Care for ${item.service_user_name}`}
               subtitle={item.last_message || item.service_name || `${item.members.length} members`}
               timeLabel={bookingTimeLabel(item)}
+              completed={item.service_status === "completed"}
               onPress={() => router.push({ pathname: "/(root)/(user)/circle/[id]", params: { id: item.id } })}
             />
           )}

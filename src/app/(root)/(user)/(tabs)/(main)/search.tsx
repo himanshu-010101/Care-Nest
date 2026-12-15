@@ -66,6 +66,17 @@ const defaultProviderFilters: ProviderFilters = {
 };
 
 const filters = ["All", ...SERVICE_CATEGORIES.map((category) => category.shortName)];
+
+function getTodayStart() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today;
+}
+
+function isFutureVisit(start: Date) {
+  return start.getTime() > Date.now();
+}
+
 export default function UserSearchScreen() {
   const { q, category, service } = useLocalSearchParams<{ q?: string; category?: ServiceCategoryId; service?: string }>();
   const tabSwipe = useTabSwipe(
@@ -325,6 +336,10 @@ export default function UserSearchScreen() {
     const end = new Date(start);
     end.setHours(endHour, endMinute, 0, 0);
     if (end <= start) end.setDate(end.getDate() + 1);
+    if (!isFutureVisit(start)) {
+      Alert.alert("Choose a future visit", "You cannot request a service for a past date or time.");
+      return;
+    }
     const durationHours = (end.getTime() - start.getTime()) / (60 * 60 * 1000);
     if (durationHours > 12) {
       Alert.alert(
@@ -1031,6 +1046,7 @@ export default function UserSearchScreen() {
           key={timePickerTarget}
           value={timePickerTarget === "date" ? visitDate : pickerDate}
           mode={timePickerTarget === "date" ? "date" : "time"}
+          minimumDate={timePickerTarget === "date" ? getTodayStart() : undefined}
           display="spinner"
           is24Hour
           onValueChange={(event, selectedDate) => {

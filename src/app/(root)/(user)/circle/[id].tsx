@@ -61,6 +61,7 @@ export default function CareFamilyGroupChatScreen() {
   const requestInFlight = useRef(false);
   const listRef = useRef<FlatList<CareFamilyGroupMessage>>(null);
   const bookingId = group?.booking_id;
+  const isCompletedService = group?.service_status === "completed";
   const pendingExtension = extensionRequests.find((request) => request.status === "pending") || null;
   const pendingLive = liveRequests.find((request) => request.status === "pending") || null;
   const activeLive = liveRequests.find((request) => request.status === "live") || null;
@@ -184,7 +185,7 @@ export default function CareFamilyGroupChatScreen() {
   }, [groupId, loadLive, loadMessages, supabase]));
 
   const requestLive = (hostId: string) => {
-    if (!groupId || group?.my_role !== "invited_friend" || isChangingLive || pendingLive || activeLive) return;
+    if (!groupId || isCompletedService || group?.my_role !== "invited_friend" || isChangingLive || pendingLive || activeLive) return;
     void (async () => {
       setIsChangingLive(true);
       const { error } = await supabase.rpc("request_care_family_live", { p_group_id: groupId, p_host_id: hostId });
@@ -247,7 +248,7 @@ export default function CareFamilyGroupChatScreen() {
 
   const sendMessage = async () => {
     const body = draft.trim();
-    if ((!body && !attachment) || !groupId || isSending || uploadStage) return;
+    if ((!body && !attachment) || !groupId || isSending || uploadStage || isCompletedService) return;
     setIsSending(true);
     const mentionIds = selectedMentions.map((mention) => mention.userId);
     const { error } = attachment
@@ -273,7 +274,7 @@ export default function CareFamilyGroupChatScreen() {
   };
 
   const pickAttachment = async () => {
-    if (!user?.id || uploadStage || isSending) return;
+    if (!user?.id || uploadStage || isSending || isCompletedService) return;
     setAttachmentError(null);
     setUploadStage("Choosing file...");
     try {
@@ -445,7 +446,7 @@ export default function CareFamilyGroupChatScreen() {
               </Text>
             ) : null}
           </View>
-          {group?.my_role === "invited_friend" ? (
+          {group?.my_role === "invited_friend" && !isCompletedService ? (
             <TouchableOpacity onPress={chooseLiveHost} disabled={isChangingLive || Boolean(pendingLive || activeLive)} accessibilityRole="button" accessibilityLabel="Request live video from user or caretaker" className="ml-2 rounded-full bg-brown/15 px-3 py-2 dark:bg-orangeRed/20"><Text className="font-bold text-brown dark:text-orangeRed">Request Live</Text></TouchableOpacity>
           ) : null}
           {group?.my_role === "service_user" ? (
@@ -520,7 +521,9 @@ export default function CareFamilyGroupChatScreen() {
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <Text className="py-12 text-center text-sm text-mutedLight dark:text-mutedDark">
-                No messages yet. Say hello to your CareFamily group.
+                {isCompletedService
+                  ? "No messages are available in this completed service chat."
+                  : "No messages yet. Say hello to your CareFamily group."}
               </Text>
             }
             renderItem={({ item }) => {
@@ -533,7 +536,7 @@ export default function CareFamilyGroupChatScreen() {
                 const liveRequest = liveRequestId ? liveRequests.find((request) => request.id === liveRequestId) : null;
                 return (
                   <View className="mb-4 items-center px-4">
-                    <Text className="rounded-xl bg-brown/10 px-3 py-2 text-center text-xs text-textLight dark:bg-orangeRed/15 dark:text-textDark">
+                    <Text className={`rounded-xl px-3 py-2 text-center text-xs ${isCompletedService ? "bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-300" : "bg-brown/10 text-textLight dark:bg-orangeRed/15 dark:text-textDark"}`}>
                       {item.body}
                     </Text>
                     {extension ? (
@@ -565,24 +568,24 @@ export default function CareFamilyGroupChatScreen() {
               }
               return (
                 <View className={`mb-3 ${isMine ? "items-end" : "items-start"}`}>
-                  <View className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${isMine ? "bg-brown dark:bg-orangeRed" : "bg-surfaceLight dark:bg-surfaceDark"}`}>
+                  <View className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${isCompletedService ? (isMine ? "bg-gray-500" : "bg-gray-200 dark:bg-gray-800") : isMine ? "bg-brown dark:bg-orangeRed" : "bg-surfaceLight dark:bg-surfaceDark"}`}>
                     {!isMine ? (
-                      <Text className="mb-1 text-xs font-bold text-brown dark:text-orangeRed">
+                      <Text className={`mb-1 text-xs font-bold ${isCompletedService ? "text-gray-500 dark:text-gray-400" : "text-brown dark:text-orangeRed"}`}>
                         {item.sender_name}
                       </Text>
                     ) : null}
                     {item.visible_to ? (
-                      <Text className={`mb-1 text-xs font-bold ${isMine ? "text-white" : "text-brown dark:text-orangeRed"}`}>
+                      <Text className={`mb-1 text-xs font-bold ${isCompletedService ? (isMine ? "text-gray-100" : "text-gray-500 dark:text-gray-400") : isMine ? "text-white" : "text-brown dark:text-orangeRed"}`}>
                         Private to {item.private_to_names?.map((name) => `@${name}`).join(", ") || "mentioned participants"}
                       </Text>
                     ) : null}
                     {item.body !== "Attachment" || !item.file_url ? (
-                      <Text className={`text-sm ${isMine ? "text-white" : "text-textLight dark:text-textDark"}`}>{item.body}</Text>
+                      <Text className={`text-sm ${isCompletedService ? (isMine ? "text-gray-100" : "text-gray-700 dark:text-gray-200") : isMine ? "text-white" : "text-textLight dark:text-textDark"}`}>{item.body}</Text>
                     ) : null}
                     {item.file_url && item.file_name && item.file_type && item.file_size ? (
                       <ChatAttachment fileUrl={item.file_url} fileName={item.file_name} fileType={item.file_type} fileSize={item.file_size} isMine={isMine} />
                     ) : null}
-                    <Text className={`mt-1 text-[10px] ${isMine ? "text-white/70" : "text-mutedLight dark:text-mutedDark"}`}>
+                    <Text className={`mt-1 text-[10px] ${isCompletedService ? (isMine ? "text-gray-200" : "text-gray-500 dark:text-gray-400") : isMine ? "text-white/70" : "text-mutedLight dark:text-mutedDark"}`}>
                       {new Date(item.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                     </Text>
                   </View>
@@ -592,7 +595,15 @@ export default function CareFamilyGroupChatScreen() {
           />
         )}
 
-        {group && !errorMessage ? (
+        {group && !errorMessage && isCompletedService ? (
+          <View className="border-t border-gray-300 bg-gray-100 px-4 py-4 dark:border-gray-700 dark:bg-gray-900/70">
+            <Text className="text-center text-sm font-semibold text-gray-600 dark:text-gray-300">
+              This service is complete. The chat is now read-only.
+            </Text>
+          </View>
+        ) : null}
+
+        {group && !errorMessage && !isCompletedService ? (
           <View>
             {mentionChoices.length > 0 ? (
               <View className="border-t bg-surfaceLight px-4 py-2 dark:bg-surfaceDark border border-surfaceBorderLight dark:border-surfaceBorderDark">
