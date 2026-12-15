@@ -4,17 +4,17 @@
     "slug": "CareNest",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/logoLight.png",
+    "icon": "./assets/images/appLogo.png",
     "scheme": "carenest",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/appLogo.png"
     },
     "android": {
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FDF6E9",
-        "foregroundImage": "./assets/images/logoLight.png"
+        "foregroundImage": "./assets/images/appLogo.png"
       },
       "predictiveBackGestureEnabled": false
     },
