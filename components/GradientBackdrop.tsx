@@ -1,18 +1,19 @@
 import { BlurTargetView, BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useColorScheme } from "nativewind";
-import { ComponentRef, useRef } from "react";
-import { StyleSheet, View } from "react-native";
+import { type RefObject, useRef } from "react";
+import { StyleSheet, type HostInstance, View } from "react-native";
 
 /** Screen-wide gradient, blur, and tint. Screen content is rendered after this layer. */
-export function GradientBackdrop() {
+export function GradientBackdrop({ targetRef: externalTargetRef }: { targetRef?: RefObject<HostInstance | null> } = {}) {
   const { colorScheme } = useColorScheme();
-  const targetRef = useRef<ComponentRef<typeof View> | null>(null);
+  const targetRef = useRef<HostInstance | null>(null);
+  const blurTarget = externalTargetRef || targetRef;
   const isDark = colorScheme === "dark";
 
   return (
     <>
-      <BlurTargetView ref={targetRef} pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <BlurTargetView ref={blurTarget} pointerEvents="none" style={StyleSheet.absoluteFill}>
         <LinearGradient
           colors={isDark
             ? ["#01081c", "#102047", "#C6D2E1"] as const
@@ -25,7 +26,7 @@ export function GradientBackdrop() {
         />
       </BlurTargetView>
       <BlurView
-        blurTarget={targetRef}
+        blurTarget={blurTarget}
         blurMethod="dimezisBlurViewSdk31Plus"
         intensity={isDark ? 55 : 25}
         tint="dark"

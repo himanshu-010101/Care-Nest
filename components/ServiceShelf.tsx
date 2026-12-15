@@ -9,7 +9,7 @@ import { Image, type ImageRef } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "expo-router";
 import { useColorScheme } from "nativewind";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -57,11 +57,13 @@ export function ServiceShelf({
   selectedNames,
   onQuickSelect,
   onOpen,
+  onFavorite,
   embedded = false,
 }: {
   selectedNames?: string[];
   onQuickSelect?: (service: ShelfService) => void;
   onOpen?: (service: ShelfService) => void;
+  onFavorite?: (service: ShelfService) => void;
   embedded?: boolean;
 }) {
   const supabase = useSupabase();
@@ -73,6 +75,8 @@ export function ServiceShelf({
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
   const [localSelected, setLocalSelected] = useState<Set<string>>(() => new Set());
   const [showAll, setShowAll] = useState(false);
+  const openDelay = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (openDelay.current) clearTimeout(openDelay.current); }, []);
 
   useFocusEffect(useCallback(() => {
     let live = true;
@@ -134,7 +138,14 @@ export function ServiceShelf({
     return next;
   });
   const openService = (service: ShelfService) => {
-    if (showAll) setShowAll(false);
+    if (showAll) {
+      setShowAll(false);
+      if (openDelay.current) clearTimeout(openDelay.current);
+      openDelay.current = setTimeout(() => {
+        if (onOpen) onOpen(service); else toggleSelected(service);
+      }, 350);
+      return;
+    }
     if (onOpen) onOpen(service); else toggleSelected(service);
   };
 
@@ -148,7 +159,7 @@ export function ServiceShelf({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             style={{ height: 43, paddingHorizontal: 15, justifyContent: "center", marginBottom: -1, borderTopWidth: active ? 1 : 0, borderLeftWidth: active ? 1 : 0, borderRightWidth: active ? 1 : 0, borderColor: accent, borderTopLeftRadius: 12, borderTopRightRadius: 12, backgroundColor: active ? (isDark ? "rgba(7,19,45,0.9)" : "rgba(255,252,246,0.9)") : "transparent" }}
-          ><Text style={{ color: active ? accent : isDark ? "#C6D2E1" : "#5D5B62", fontWeight: active ? "700" : "500", fontSize: 13 }}>{tab.label}</Text></TouchableOpacity>;
+          ><Text style={{ color: active ? accent : isDark ? "#C6D2E1" : "#3E3540", fontWeight: active ? "700" : "500", fontSize: 13 }}>{tab.label}</Text></TouchableOpacity>;
         })}
       </ScrollView>
   );
@@ -160,8 +171,8 @@ export function ServiceShelf({
         <TouchableOpacity onPress={() => openService(service)} accessibilityRole="button" accessibilityLabel={`Open ${service.name}`} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
           <ServiceCardArtwork service={service} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => toggleFavorite(service.name)} accessibilityRole="button" accessibilityLabel={`${favorites.has(service.name) ? "Remove" : "Add"} ${service.name} ${favorites.has(service.name) ? "from" : "to"} favorites`} style={{ position: "absolute", right: 7, top: 7, width: 30, height: 30, alignItems: "center", justifyContent: "center", borderRadius: 15, backgroundColor: isDark ? "rgba(7,19,45,0.9)" : "rgba(255,252,246,0.9)" }}><FontAwesome5 name="heart" size={15} solid={favorites.has(service.name)} color={favorites.has(service.name) ? accent : isDark ? "#C6D2E1" : "#5C4033"} /></TouchableOpacity>
-        <TouchableOpacity onPress={() => toggleSelected(service)} accessibilityRole="button" accessibilityLabel={`${selected(service.name) ? "Remove" : "Add"} ${service.name}`} style={{ position: "absolute", right: 7, bottom: -13, width: 34, height: 34, borderRadius: 10, borderWidth: 1.5, borderColor: accent, alignItems: "center", justifyContent: "center", backgroundColor: isDark ? "#07132D" : "#FFFCF6", elevation: 3 }}><FontAwesome5 name={selected(service.name) ? "check" : "plus"} size={15} color={accent} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => onFavorite ? onFavorite(service) : toggleFavorite(service.name)} accessibilityRole="button" accessibilityLabel={`${favorites.has(service.name) ? "Remove" : "Add"} ${service.name} ${favorites.has(service.name) ? "from" : "to"} favorites`} style={{ position: "absolute", right: 7, top: 7, width: 30, height: 30, alignItems: "center", justifyContent: "center", borderRadius: 15, backgroundColor: isDark ? "rgba(7,19,45,0.9)" : "rgba(255,252,246,0.9)" }}><FontAwesome5 name="heart" size={15} solid={favorites.has(service.name)} color={favorites.has(service.name) ? accent : isDark ? "#C6D2E1" : "#5C4033"} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => openService(service)} accessibilityRole="button" accessibilityLabel={onOpen ? `Open ${service.name} details` : `${selected(service.name) ? "Remove" : "Add"} ${service.name}`} style={{ position: "absolute", right: 7, bottom: -13, width: 34, height: 34, borderRadius: 10, borderWidth: 1.5, borderColor: accent, alignItems: "center", justifyContent: "center", backgroundColor: isDark ? "#07132D" : "#FFFCF6", elevation: 3 }}><FontAwesome5 name={selected(service.name) ? "check" : "plus"} size={15} color={accent} /></TouchableOpacity>
       </View>
       <View style={{ marginTop: 19, paddingHorizontal: 8, alignItems: "flex-start" }}><Text className="overflow-hidden rounded-md bg-green-700 px-2 py-1 text-[11px] font-bold text-white">From ₹{service.baseHourlyRate}/hr</Text></View>
       <TouchableOpacity onPress={() => openService(service)} style={{ paddingHorizontal: 8 }}><Text numberOfLines={2} className="mt-2 text-sm font-bold text-textLight dark:text-textDark">{service.name}</Text></TouchableOpacity>
@@ -179,8 +190,8 @@ export function ServiceShelf({
       accessibilityLabel={label === "See All" ? `See all ${tabs.find((tab) => tab.id === activeTab)?.label || "services"}` : label}
       style={[cardSurface, { alignItems: "center", justifyContent: "center" }]}
     >
-      <FontAwesome5 name={label === "See All" ? "th-large" : "chevron-up"} size={26} color={accent} />
-      <Text style={{ marginTop: 12, fontSize: 15, fontWeight: "700", color: accent }}>{label}</Text>
+      <FontAwesome5 name={label === "See All" ? "th-large" : "chevron-up"} size={26} color={isDark ? "#e08b65" : "#5C4033"} />
+      <Text style={{ marginTop: 12, fontSize: 15, fontWeight: "700", color: isDark ? "#e08b65" : "#5C4033" }}>{label}</Text>
     </TouchableOpacity>
   );
 

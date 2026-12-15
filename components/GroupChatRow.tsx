@@ -4,10 +4,11 @@ import { Text, TouchableOpacity, View } from "react-native";
 type Props = {
   title: string;
   subtitle: string;
+  timeLabel?: string | null;
   onPress: () => void;
 };
 
-export function GroupChatRow({ title, subtitle, onPress }: Props) {
+export function GroupChatRow({ title, subtitle, timeLabel, onPress }: Props) {
   const initial = title.trim().charAt(0).toUpperCase() || "?";
 
   return (
@@ -24,6 +25,7 @@ export function GroupChatRow({ title, subtitle, onPress }: Props) {
         <View className="flex-1 pr-3">
           <Text numberOfLines={1} className="text-base font-semibold text-textLight dark:text-textDark">{title}</Text>
           <Text numberOfLines={1} className="mt-1 text-xs text-mutedLight dark:text-mutedDark">{subtitle}</Text>
+          {timeLabel ? <Text numberOfLines={1} ellipsizeMode="tail" className="mt-1 text-xs font-semibold text-brown dark:text-orangeRed">{timeLabel}</Text> : null}
         </View>
         <FontAwesome5 name="chevron-right" size={15} color="#8E939C" />
       </View>

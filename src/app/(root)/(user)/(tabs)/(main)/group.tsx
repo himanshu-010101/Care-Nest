@@ -23,6 +23,17 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+function bookingTimeLabel(group: CareFamilyGroupChat) {
+  const live = group.service_status === "in_progress";
+  const start = new Date((live && group.actual_start_at) || group.scheduled_start_at);
+  const end = new Date((live && group.approved_end_at) || group.scheduled_end_at);
+  if (!Number.isFinite(start.getTime())) return null;
+  const date = start.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const startTime = start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const endTime = Number.isFinite(end.getTime()) ? ` – ${end.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "";
+  return `${live ? "Live" : "Booked"} · ${date}, ${startTime}${endTime}`;
+}
+
 export default function UserGroupScreen() {
   "use no memo";
 
@@ -134,15 +145,16 @@ export default function UserGroupScreen() {
             cssInterop={false}
             style={{
               flex: 1,
+              height: 44,
               alignItems: "center",
+              justifyContent: "center",
               borderRadius: 12,
-              paddingVertical: 10,
               backgroundColor: activePage === "careFamily" ? (isDark ? "#0A1634" : "#FFFFFF") : "transparent",
             }}
           >
             <Text
               cssInterop={false}
-              style={{ fontSize: 14, fontWeight: "700", color: activePage === "careFamily" ? (isDark ? "#e08b65" : "#5C4033") : "#8E939C" }}
+              style={{ fontSize: 14, lineHeight: 18, includeFontPadding: false, fontWeight: "700", color: activePage === "careFamily" ? (isDark ? "#e08b65" : "#5C4033") : (isDark ? "#8E939C" : "#FDF6E9") }}
             >
               CareFamily
             </Text>
@@ -154,15 +166,16 @@ export default function UserGroupScreen() {
             cssInterop={false}
             style={{
               flex: 1,
+              height: 44,
               alignItems: "center",
+              justifyContent: "center",
               borderRadius: 12,
-              paddingVertical: 10,
               backgroundColor: activePage === "friends" ? (isDark ? "#0A1634" : "#FFFFFF") : "transparent",
             }}
           >
             <Text
               cssInterop={false}
-              style={{ fontSize: 14, fontWeight: "700", color: activePage === "friends" ? (isDark ? "#e08b65" : "#5C4033") : "#8E939C" }}
+              style={{ fontSize: 14, lineHeight: 18, includeFontPadding: false, fontWeight: "700", color: activePage === "friends" ? (isDark ? "#e08b65" : "#5C4033") : (isDark ? "#8E939C" : "#FDF6E9") }}
             >
               Friends
             </Text>
@@ -196,6 +209,7 @@ export default function UserGroupScreen() {
             <GroupChatRow
               title={item.my_role === "service_user" ? `Care with ${item.service_member_name}` : `Care for ${item.service_user_name}`}
               subtitle={item.last_message || item.service_name || `${item.members.length} members`}
+              timeLabel={bookingTimeLabel(item)}
               onPress={() => router.push({ pathname: "/(root)/(user)/circle/[id]", params: { id: item.id } })}
             />
           )}

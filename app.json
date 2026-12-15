@@ -40,6 +40,12 @@
         }
       ],
       "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow CareNest to choose a profile photo."
+        }
+      ],
       "expo-status-bar",
       [
         "@config-plugins/react-native-webrtc",
