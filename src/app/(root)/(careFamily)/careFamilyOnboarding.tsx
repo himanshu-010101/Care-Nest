@@ -65,6 +65,9 @@ const SKILL_TAGS = [
   "Night Watch",
 ];
 
+const localPhoneDigits = (phone?: string | null) =>
+  phone?.replace(/\D/g, "").slice(-10) || "";
+
 export default function CareFamilyOnboardingScreen() {
   const { user } = useUser();
   const supabase = useSupabase();
@@ -98,7 +101,7 @@ export default function CareFamilyOnboardingScreen() {
     mode: "onBlur",
     defaultValues: {
       fullName: defaultFullName,
-      phone: user?.primaryPhoneNumber?.phoneNumber || "",
+      phone: localPhoneDigits(user?.primaryPhoneNumber?.phoneNumber),
       gender: "Female",
       languages: ["English", "Hindi"],
       bio: "",
@@ -167,7 +170,7 @@ export default function CareFamilyOnboardingScreen() {
         setValue("fullName", name);
       }
       if (user.primaryPhoneNumber?.phoneNumber) {
-        setValue("phone", user.primaryPhoneNumber.phoneNumber);
+        setValue("phone", localPhoneDigits(user.primaryPhoneNumber.phoneNumber));
       }
     }
   }, [user, setValue]);
@@ -379,6 +382,7 @@ export default function CareFamilyOnboardingScreen() {
       <ScrollView
         contentContainerClassName="flex-grow"
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}
       >
@@ -470,8 +474,9 @@ export default function CareFamilyOnboardingScreen() {
                     placeholder="Contact Phone Number"
                     placeholderTextColor={placeholderColor}
                     value={value}
-                    onChangeText={onChange}
+                    onChangeText={(text) => onChange(text.replace(/\D/g, "").slice(0, 10))}
                     onBlur={onBlur}
+                    maxLength={10}
                     keyboardType="phone-pad"
                     className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />

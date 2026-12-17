@@ -85,6 +85,7 @@ export default function UserProfileScreen() {
   const [photoOptionsVisible, setPhotoOptionsVisible] = useState(false);
   const [photoSaving, setPhotoSaving] = useState(false);
   const [photoPreviewUri, setPhotoPreviewUri] = useState<string | null>(null);
+  const [failedAvatarUris, setFailedAvatarUris] = useState<string[]>([]);
   const [draftCoords, setDraftCoords] = useState<{
     latitude: number;
     longitude: number;
@@ -462,11 +463,13 @@ export default function UserProfileScreen() {
       ],
     },
   ];
-  const hasPhoto = Boolean(profile?.avatar_url || user?.hasImage);
-  const visibleAvatarUrl =
-    photoPreviewUri ||
-    profile?.avatar_url ||
-    (user?.hasImage ? user.imageUrl : null);
+  const avatarCandidates = [
+    photoPreviewUri,
+    user?.hasImage ? user.imageUrl : null,
+    profile?.avatar_url,
+  ].filter((url): url is string => Boolean(url));
+  const visibleAvatarUrl = avatarCandidates.find((url) => !failedAvatarUris.includes(url)) ?? null;
+  const hasPhoto = Boolean(visibleAvatarUrl);
 
   return (
     <SafeAreaView
@@ -502,6 +505,13 @@ export default function UserProfileScreen() {
                 <Image
                   source={{ uri: visibleAvatarUrl }}
                   className="h-20 w-20 rounded-full border-2 border-brown dark:border-orangeRed"
+                  onError={() =>
+                    setFailedAvatarUris((failed) =>
+                      failed.includes(visibleAvatarUrl)
+                        ? failed
+                        : [...failed, visibleAvatarUrl],
+                    )
+                  }
                 />
               ) : (
                 <View className="h-20 w-20 items-center justify-center rounded-full border-2 border-brown bg-brown/20 dark:border-orangeRed dark:bg-orangeRed/20">

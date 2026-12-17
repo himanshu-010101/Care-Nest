@@ -43,6 +43,9 @@ const POPULAR_LANGUAGES = [
   "Malayalam",
 ];
 
+const localPhoneDigits = (phone?: string | null) =>
+  phone?.replace(/\D/g, "").slice(-10) || "";
+
 export default function UserOnboardingScreen() {
   const { user } = useUser();
   const supabase = useSupabase();
@@ -76,7 +79,7 @@ export default function UserOnboardingScreen() {
     mode: "onBlur",
     defaultValues: {
       fullName: defaultFullName,
-      phone: user?.primaryPhoneNumber?.phoneNumber || "",
+      phone: localPhoneDigits(user?.primaryPhoneNumber?.phoneNumber),
       altPhone: "",
       gender: "Prefer not to say",
       preferredLanguage: "English",
@@ -294,6 +297,7 @@ export default function UserOnboardingScreen() {
       stepValid = await trigger([
         "fullName",
         "phone",
+        "altPhone",
         "gender",
         "preferredLanguage",
         "emergencyName",
@@ -307,6 +311,7 @@ export default function UserOnboardingScreen() {
         "elderAge",
         "elderGender",
         "elderMobility",
+        ...(linkRegisteredElder ? ["elderRegisteredEmail" as const] : []),
       ]);
     }
 
@@ -535,6 +540,7 @@ export default function UserOnboardingScreen() {
       <ScrollView
         contentContainerClassName="flex-grow"
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}
       >
@@ -640,8 +646,9 @@ export default function UserOnboardingScreen() {
                         placeholder="Mobile Number"
                         placeholderTextColor={placeholderColor}
                         value={value}
-                        onChangeText={onChange}
+                        onChangeText={(text) => onChange(text.replace(/\D/g, "").slice(0, 10))}
                         onBlur={onBlur}
+                        maxLength={10}
                         keyboardType="phone-pad"
                         className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
@@ -663,13 +670,19 @@ export default function UserOnboardingScreen() {
                         placeholder="Alt Phone (Optional)"
                         placeholderTextColor={placeholderColor}
                         value={value}
-                        onChangeText={onChange}
+                        onChangeText={(text) => onChange(text.replace(/\D/g, "").slice(0, 10))}
                         onBlur={onBlur}
+                        maxLength={10}
                         keyboardType="phone-pad"
                         className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
+                  {formErrors.altPhone && (
+                    <Text className="text-red-500 text-xs px-2 mb-2">
+                      {formErrors.altPhone.message}
+                    </Text>
+                  )}
                 </View>
               </View>
 
@@ -811,8 +824,9 @@ export default function UserOnboardingScreen() {
                     placeholder="Emergency Contact Phone"
                     placeholderTextColor={placeholderColor}
                     value={value}
-                    onChangeText={onChange}
+                    onChangeText={(text) => onChange(text.replace(/\D/g, "").slice(0, 10))}
                     onBlur={onBlur}
+                    maxLength={10}
                     keyboardType="phone-pad"
                     className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                   />
@@ -1127,6 +1141,11 @@ export default function UserOnboardingScreen() {
                           )}
                         </TouchableOpacity>
                       </View>
+                      {formErrors.elderRegisteredEmail && (
+                        <Text className="text-red-500 text-xs px-2 mb-2">
+                          {formErrors.elderRegisteredEmail.message}
+                        </Text>
+                      )}
 
                       {elderSearchFeedback && (
                         <View
@@ -1370,13 +1389,19 @@ export default function UserOnboardingScreen() {
                         placeholder="Doctor's Phone"
                         placeholderTextColor={placeholderColor}
                         value={value}
-                        onChangeText={onChange}
+                        onChangeText={(text) => onChange(text.replace(/\D/g, "").slice(0, 10))}
                         onBlur={onBlur}
+                        maxLength={10}
                         keyboardType="phone-pad"
                         className="border px-4 py-3 border-brown dark:border-orangeRed shadow-2xl shadow-[#695a54] dark:shadow-2xl dark:shadow-[#e3ab91] p-3 rounded-full text-textLight dark:text-textDark placeholder:text-textLight dark:placeholder:text-textDark mb-1"
                       />
                     )}
                   />
+                  {formErrors.doctorPhone && (
+                    <Text className="text-red-500 text-xs px-2 mb-2">
+                      {formErrors.doctorPhone.message}
+                    </Text>
+                  )}
                 </View>
               </View>
             </View>

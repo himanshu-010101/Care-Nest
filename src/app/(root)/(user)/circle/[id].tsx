@@ -600,6 +600,18 @@ export default function CareFamilyGroupChatScreen() {
             <Text className="text-center text-sm font-semibold text-gray-600 dark:text-gray-300">
               This service is complete. The chat is now read-only.
             </Text>
+            {group.my_role === "service_user" ? (
+              <TouchableOpacity
+                onPress={() => router.push({
+                  pathname: "/(root)/(user)/(tabs)/(main)/bookings",
+                  params: { homeFilter: "past", reviewBookingId: group.booking_id },
+                })}
+                accessibilityRole="button"
+                className="mt-3 items-center rounded-xl bg-brown px-4 py-3 dark:bg-actionDark"
+              >
+                <Text className="font-bold text-white">Rate & Review Service</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : null}
 

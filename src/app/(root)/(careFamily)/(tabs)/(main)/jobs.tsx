@@ -101,7 +101,7 @@ export default function CareFamilyJobsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isCheckingIn, setIsCheckingIn] = useState(false);
-  const [nowMs, setNowMs] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [arrival, setArrival] = useState<{
     bookingId: string;
     checked_in_at: string | null;
@@ -210,6 +210,7 @@ export default function CareFamilyJobsScreen() {
   }, [supabase, userId]);
 
   const startService = async (request: Request) => {
+    if (!canStartService(request.status, request.start_time, Date.now()) || isUpdating) return;
     setIsUpdating(true);
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
@@ -248,9 +249,8 @@ export default function CareFamilyJobsScreen() {
   }, [loadRequests]));
 
   useEffect(() => {
-    const initial = setTimeout(() => setNowMs(Date.now()), 0);
     const timer = setInterval(() => setNowMs(Date.now()), 15000);
-    return () => { clearTimeout(initial); clearInterval(timer); };
+    return () => clearInterval(timer);
   }, []);
 
   const handleRequest = async (
@@ -646,7 +646,7 @@ export default function CareFamilyJobsScreen() {
       >
         <View className="flex-1 justify-end bg-black/40">
           <ScrollView
-            className="max-h-[85%] bg-surfaceLight dark:bg-surfaceDark rounded-t-3xl border border-surfaceBorderLight dark:border-surfaceBorderDark"
+            className="max-h-[78%] bg-surfaceLight dark:bg-surfaceDark rounded-t-3xl border border-surfaceBorderLight dark:border-surfaceBorderDark"
             contentContainerClassName="px-5 pt-6 pb-8"
           >
             <Text className="text-xl font-bold text-textLight dark:text-textDark">
@@ -790,11 +790,6 @@ export default function CareFamilyJobsScreen() {
                         ) : null}
                       </>
                     ) : null}
-                    {canStartService(selectedRequest.status, selectedRequest.start_time, nowMs) ? (
-                      <TouchableOpacity onPress={() => void startService(selectedRequest)} disabled={isUpdating} className="mt-3 w-2/3 self-center items-center rounded-2xl border border-surfaceBorderLight bg-brown py-3 dark:border-surfaceBorderDark dark:bg-actionDark">
-                        <Text className="font-bold text-white">{isUpdating ? "Verifying location..." : "Start Service"}</Text>
-                      </TouchableOpacity>
-                    ) : null}
                   </View>
                 )}
               </>
@@ -808,6 +803,16 @@ export default function CareFamilyJobsScreen() {
               </Text>
             </TouchableOpacity>
           </ScrollView>
+          {selectedRequest && ["accepted", "ongoing"].includes(selectedRequest.status) && canStartService(selectedRequest.status, selectedRequest.start_time, nowMs) ? (
+            <View className="border-x border-b border-surfaceBorderLight bg-surfaceLight px-5 pb-6 pt-3 dark:border-surfaceBorderDark dark:bg-surfaceDark">
+              <Text className="mb-2 text-center text-xs text-mutedLight dark:text-mutedDark" numberOfLines={1}>
+                {scheduleLabel(selectedRequest)} · {selectedRequest.service_address || "Service address shared with request"}
+              </Text>
+              <TouchableOpacity onPress={() => void startService(selectedRequest)} disabled={isUpdating} accessibilityRole="button" className="items-center rounded-2xl bg-brown py-3 dark:bg-actionDark">
+                <Text className="font-bold text-white">{isUpdating ? "Verifying location..." : "Start Service"}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
       </Modal>
     </SafeAreaView>

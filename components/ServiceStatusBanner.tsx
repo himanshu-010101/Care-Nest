@@ -13,12 +13,11 @@ type Props = {
 };
 
 export function ServiceStatusBanner({ group, busy, onStart, onStop, onRequestExtraTime, pendingExtension }: Props) {
-  const [nowMs, setNowMs] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    const initial = setTimeout(() => setNowMs(Date.now()), 0);
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => { clearTimeout(initial); clearInterval(timer); };
+    return () => clearInterval(timer);
   }, []);
 
   const elapsedSeconds = group.actual_start_at

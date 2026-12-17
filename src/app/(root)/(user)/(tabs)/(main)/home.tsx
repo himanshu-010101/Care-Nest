@@ -110,6 +110,7 @@ export default function UserHomeScreen() {
   >([]);
   const [hasSearchLocation, setHasSearchLocation] = useState(false);
   const [nearbyLoading, setNearbyLoading] = useState(true);
+  const [failedProviderPhotos, setFailedProviderPhotos] = useState<Record<string, string>>({});
   const [sessionBookings, setSessionBookings] = useState<HomeBooking[]>([]);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -318,25 +319,12 @@ export default function UserHomeScreen() {
         p_longitude: longitude,
       });
       const providerRows = data || [];
-      const providerIds = providerRows.map((provider) => String(provider.id));
-      const { data: providerProfiles } = providerIds.length
-        ? await supabase
-            .from("profiles")
-            .select("id, avatar_url")
-            .in("id", providerIds)
-        : { data: [] };
-      const photosById = new Map(
-        (providerProfiles || []).map((profile) => [
-          profile.id,
-          profile.avatar_url,
-        ]),
-      );
       if (mounted)
         setNearbyProviders(
           providerRows.map((provider) => ({
             id: String(provider.id),
             name: String(provider.name || "Provider"),
-            avatarUrl: photosById.get(String(provider.id)) || null,
+            avatarUrl: typeof provider.avatar_url === "string" ? provider.avatar_url : null,
             bio: typeof provider.bio === "string" ? provider.bio : null,
             skills: Array.isArray(provider.skills) ? provider.skills : [],
             services: Array.isArray(provider.service_names)
@@ -392,33 +380,6 @@ export default function UserHomeScreen() {
       mounted = false;
     };
   }, [pendingReview?.caretaker_id, supabase]);
-
-  const featuredFamilies = [
-    {
-      name: "The Sharma Care Network",
-      rating: "4.9",
-      reviews: 124,
-      specialty: "Comprehensive Elderly & Memory Care",
-      rate: "₹450/hr",
-      distance: "1.8 miles away",
-    },
-    {
-      name: "ComfortNest Caregivers",
-      rating: "4.8",
-      reviews: 89,
-      specialty: "Physical Assistance & Daily Companion",
-      rate: "₹350/hr",
-      distance: "2.5 miles away",
-    },
-    {
-      name: "Evergreen Family Haven",
-      rating: "5.0",
-      reviews: 47,
-      specialty: "Post-Operative & Mobility Support",
-      rate: "₹500/hr",
-      distance: "3.1 miles away",
-    },
-  ];
 
   return (
     <SafeAreaView
@@ -1250,9 +1211,13 @@ export default function UserHomeScreen() {
                     }}
                   >
                     <View className="h-28 w-full items-center justify-center overflow-hidden rounded-xl bg-brown/10 dark:bg-orangeRed/15">
-                      {provider.avatarUrl ? (
+                      {provider.avatarUrl && failedProviderPhotos[provider.id] !== provider.avatarUrl ? (
                         <Image
                           source={{ uri: provider.avatarUrl }}
+                          onError={() => setFailedProviderPhotos((current) => ({
+                            ...current,
+                            [provider.id]: provider.avatarUrl!,
+                          }))}
                           resizeMode="cover"
                           style={{ width: "100%", height: "100%" }}
                         />
@@ -1295,172 +1260,6 @@ export default function UserHomeScreen() {
           </View>
         </View>
 
-        {/* Top Care Families */}
-        {false && (
-          <View className="mb-6">
-            <View className="mb-3 flex-row items-center justify-between rounded-xl border border-surfaceBorderLight bg-surfaceLight px-3 py-2 dark:border-surfaceBorderDark dark:bg-surfaceDark">
-              <Text className="text-lg font-bold text-textLight dark:text-textDark">
-                Recommended Care Families
-              </Text>
-              <TouchableOpacity
-                onPress={() =>
-                  router.push("/(root)/(user)/(tabs)/(main)/search")
-                }
-              >
-                <Text className="text-xs font-semibold text-brown dark:text-orangeRed">
-                  See All
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {featuredFamilies.map((fam, idx) => (
-              <View
-                key={idx}
-                className="bg-surfaceLight dark:bg-surfaceDark rounded-2xl p-4 border mb-3 shadow-md border-surfaceBorderLight dark:border-surfaceBorderDark"
-              >
-                <View className="flex-row justify-between items-start mb-1">
-                  <Text className="font-bold text-base text-textLight dark:text-textDark flex-1">
-                    {fam.name}
-                  </Text>
-                  <View className="flex-row items-center bg-amber-100/90 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-700/50 px-2 py-0.5 rounded-md">
-                    <Text className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                      ★ {fam.rating}
-                    </Text>
-                    <Text className="text-[10px] text-mutedLight dark:text-mutedDark ml-1">
-                      ({fam.reviews})
-                    </Text>
-                  </View>
-                </View>
-                <Text className="text-xs text-mutedLight dark:text-mutedDark mb-3">
-                  {fam.specialty}
-                </Text>
-                <View className="flex-row items-center justify-between pt-2 border-t border-brown/20 dark:border-orangeRed/25">
-                  <Text className="text-xs font-semibold text-mutedLight dark:text-mutedDark">
-                    {fam.distance}
-                  </Text>
-                  <Text className="text-sm font-bold text-brown dark:text-orangeRed">
-                    {fam.rate}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
-
-        <View className="mb-6">
-          <View
-            style={{
-              marginBottom: 12,
-              alignItems: "center",
-              borderBottomWidth: 1,
-              borderBottomColor: isDark ? "#C73D17" : "#5C4033",
-            }}
-          >
-            <View
-              style={{
-                minHeight: 43,
-                paddingHorizontal: 15,
-                justifyContent: "center",
-                marginBottom: -1,
-                borderTopWidth: 1,
-                borderLeftWidth: 1,
-                borderRightWidth: 1,
-                borderColor: isDark ? "#C73D17" : "#5C4033",
-                borderTopLeftRadius: 12,
-                borderTopRightRadius: 12,
-                backgroundColor: isDark
-                  ? "rgba(7,19,45,0.9)"
-                  : "rgba(255,252,246,0.9)",
-              }}
-            >
-              <Text
-                style={{
-                  color: isDark ? "#C73D17" : "#5C4033",
-                  fontSize: 13,
-                  fontWeight: "700",
-                  textAlign: "center",
-                }}
-              >
-                Recommended Care Families
-              </Text>
-            </View>
-          </View>
-          {nearbyLoading ? (
-            <View className="items-center rounded-2xl border border-surfaceBorderLight bg-surfaceLight py-5 dark:border-surfaceBorderDark dark:bg-surfaceDark">
-              <ActivityIndicator color={isDark ? "#e08b65" : "#5C4033"} />
-              <Text className="mt-2 text-xs text-mutedLight dark:text-mutedDark">
-                Loading recommended providers...
-              </Text>
-            </View>
-          ) : nearbyProviders.length === 0 ? (
-            <View className="rounded-2xl border border-surfaceBorderLight bg-surfaceLight p-4 dark:border-surfaceBorderDark dark:bg-surfaceDark">
-              <Text className="text-sm text-mutedLight dark:text-mutedDark">
-                No recommended CareFamily providers are available for this
-                location.
-              </Text>
-            </View>
-          ) : (
-            nearbyProviders.map((provider) => (
-              <TouchableOpacity
-                key={provider.id}
-                onPress={() =>
-                  router.push({
-                    pathname: "/(root)/(user)/provider/[id]",
-                    params: { id: provider.id },
-                  })
-                }
-                className="mb-3 rounded-2xl border border-surfaceBorderLight bg-surfaceLight p-4 shadow-md dark:border-surfaceBorderDark dark:bg-surfaceDark"
-              >
-                <View className="mb-1 flex-row items-center justify-between">
-                  <Text
-                    numberOfLines={1}
-                    className="mr-2 flex-1 text-base font-bold text-textLight dark:text-textDark"
-                  >
-                    {provider.name}
-                  </Text>
-                  <View className="flex-row items-center rounded-md border border-amber-300 bg-amber-100/90 px-2 py-0.5 dark:border-amber-700/50 dark:bg-amber-950/70">
-                    <Text className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                      ★ {provider.rating.toFixed(1)}
-                    </Text>
-                    <Text className="ml-1 text-[10px] text-mutedLight dark:text-mutedDark">
-                      ({provider.reviews})
-                    </Text>
-                  </View>
-                </View>
-                <Text
-                  numberOfLines={2}
-                  className="mb-3 text-xs text-mutedLight dark:text-mutedDark"
-                >
-                  {provider.services.join(" · ") ||
-                    provider.bio ||
-                    "CareFamily provider"}
-                </Text>
-                <View className="flex-row items-center justify-between border-t border-brown/20 pt-2 dark:border-orangeRed/25">
-                  <Text className="text-xs font-semibold text-mutedLight dark:text-mutedDark">
-                    {provider.city ||
-                      `${provider.distanceKm.toFixed(1)} km away`}
-                  </Text>
-                  <Text className="text-sm font-bold text-brown dark:text-orangeRed">
-                    {provider.hourlyRate > 0
-                      ? `₹${provider.hourlyRate}/hr`
-                      : "Rate confirmed by provider"}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            ))
-          )}
-          {!nearbyLoading && nearbyProviders.length > 0 && (
-            <TouchableOpacity
-              onPress={() => router.push("/(root)/(user)/(tabs)/(main)/search")}
-              accessibilityRole="button"
-              className="mt-1 items-center rounded-xl border border-surfaceBorderLight bg-surfaceLight py-3 dark:border-surfaceBorderDark dark:bg-surfaceDark"
-            >
-              <Text className="text-sm font-semibold text-brown dark:text-orangeRed">
-                See All
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
       </ScrollView>
     </SafeAreaView>
   );

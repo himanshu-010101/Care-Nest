@@ -5,7 +5,7 @@ import {
   SignInFormValues,
   signInSchema,
 } from "@/lib/schemas/auth";
-import { useClerk, useSignIn } from "@clerk/expo";
+import { isClerkRuntimeError, useClerk, useSignIn } from "@clerk/expo";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useRouter } from "expo-router";
 import { useColorScheme } from "nativewind";
@@ -76,12 +76,19 @@ export default function CareFamilySignIn() {
 
       if (error) {
         setGeneralError(
-          error.message || "Failed to sign in. Please check your credentials.",
+          isClerkRuntimeError(error) && error.code === "network_error"
+            ? "Can't reach the sign-in service. Check your connection and try again."
+            : error.message || "Failed to sign in. Please check your credentials.",
         );
         return;
       }
 
-      if (signIn.status === "needs_second_factor") {
+      const needsEmailCode = signIn.status === "needs_second_factor" || (
+        signIn.status === "needs_client_trust" &&
+        signIn.supportedSecondFactors.some((factor) => factor.strategy === "email_code")
+      );
+
+      if (needsEmailCode) {
         const { error: mfaError } = await signIn.mfa.sendEmailCode();
         if (mfaError) {
           console.error("CareFamily MFA sendEmailCode error:", mfaError);
@@ -109,7 +116,14 @@ export default function CareFamilySignIn() {
         return;
       }
 
-      setGeneralError("Unable to complete sign in. Please try again.");
+      console.warn("CareFamily sign-in did not complete", { status: signIn.status });
+      setGeneralError(
+        signIn.status === "needs_client_trust"
+          ? "This device needs another verification method. Contact support or try another sign-in method."
+          : signIn.status === "needs_new_password"
+            ? "Your password needs to be reset before you can sign in."
+            : "Sign-in could not be completed. Check your connection and try again.",
+      );
     } catch (err: any) {
       setGeneralError(
         err?.message || "An unexpected error occurred. Please try again.",

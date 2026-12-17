@@ -64,7 +64,7 @@ export default function JoinCircleOnboardingScreen() {
     <SafeAreaView className="flex-1 bg-transparent">
       <GradientBackdrop />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} className="flex-1">
-        <ScrollView contentContainerClassName="mx-4 my-5 flex-grow rounded-3xl border border-surfaceBorderLight bg-surfaceLight px-5 py-6 dark:border-surfaceBorderDark dark:bg-surfaceDark" keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerClassName="mx-4 my-5 flex-grow rounded-3xl border border-surfaceBorderLight bg-surfaceLight px-5 py-6 dark:border-surfaceBorderDark dark:bg-surfaceDark" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <Text className="text-3xl font-bold text-textLight dark:text-textDark">Join their care circle</Text>
           <Text className="mt-2 text-sm text-mutedLight dark:text-mutedDark">Create your CareNest profile and join a parent’s, relative’s, or friend’s care group. You can see its members and visits together.</Text>
           <Text className="mt-8 mb-2 text-xs font-bold text-textLight dark:text-textDark">Your name</Text>

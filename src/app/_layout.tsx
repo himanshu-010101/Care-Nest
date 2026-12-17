@@ -1,4 +1,5 @@
 import { ClerkProvider } from "@clerk/expo";
+import { resourceCache } from "@clerk/expo/resource-cache";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { Slot, usePathname } from "expo-router";
 import { useColorScheme } from "nativewind";
@@ -19,7 +20,11 @@ export default function RootLayout() {
   const chatRoom = /\/(circle|friend)\/[^/]+$/.test(pathname);
   const screenHandlesKeyboard = /(SignIn|SignUp|Onboarding)$/.test(pathname);
   return (
-    <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+    <ClerkProvider
+      publishableKey={publishableKey}
+      tokenCache={tokenCache}
+      __experimental_resourceCache={resourceCache}
+    >
       <GestureHandlerRootView style={{ flex: 1 }}>
         <SafeAreaProvider>
           <KeyboardAvoidingView

@@ -177,12 +177,11 @@ export default function UserBookingsScreen() {
         const reviewBooking = loaded.find((booking) =>
           booking.id === openReviewId &&
           booking.family_id === userId &&
-          isCompletedBooking(booking) &&
-          booking.review_rating == null,
+          isCompletedBooking(booking),
         );
         if (reviewBooking) {
-          setReviewRating(Math.min(5, Math.max(0, initialRating)));
-          setReviewComment("");
+          setReviewRating(reviewBooking.review_rating ?? Math.min(5, Math.max(0, initialRating)));
+          setReviewComment(reviewBooking.review_comment || "");
           setSelectedBooking(reviewBooking);
         }
       }
